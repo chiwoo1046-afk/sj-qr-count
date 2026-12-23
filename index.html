@@ -265,10 +265,9 @@ video { width: 100%; max-height: 300px; object-fit: cover; display: block; }
         <button type="button" class="wc-chip" data-wc="P">🛍️ 파우치</button>
         <button type="button" class="wc-chip" data-wc="M">🧪 원료</button>
       </div>
-      <label class="field-label" for="sheetUrlInput">구글 시트 Apps Script URL (/exec)</label>
-      <input id="sheetUrlInput" placeholder="https://script.google.com/macros/s/.../exec">
-      <button class="btn-main" id="saveCfgBtn" type="button" style="margin-top:10px;">설정 저장</button>
-      <p class="hint">URL을 넣으면 저장할 때마다 구글 시트로 실시간 전송돼요 (피클 사용량 0원!).</p>
+      <input id="sheetUrlInput" type="hidden">
+      <button class="btn-main" id="saveCfgBtn" type="button" style="margin-top:12px;">설정 저장</button>
+      <p class="hint">이름과 작업 품목군은 이 폰에 자동 저장돼요.</p>
       <div class="status" id="cfgStatus"></div>
     </div>
     <div class="card"><div class="zone-grid" id="zoneGrid"></div></div>
@@ -806,7 +805,7 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
 
   $("saveCfgBtn").addEventListener("click", () => {
     cfg.worker = $("workerInput").value.trim();
-    cfg.sheetUrl = $("sheetUrlInput").value.trim();
+    cfg.sheetUrl = $("sheetUrlInput").value.trim() || cfg.sheetUrl || DEFAULT_SHEET_URL;
     localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
     $("sheetBadge").textContent = cfg.sheetUrl ? "시트 연결됨" : "시트 설정";
     showStatus($("cfgStatus"), cfg.sheetUrl ? "✓ 구글 시트 연결 설정 저장!" : "작업자 이름 저장 완료.", "ok");
