@@ -190,7 +190,7 @@ video { width: 100%; max-height: 300px; object-fit: cover; display: block; }
 
     <div class="card">
       <div class="zone-lock-row">
-        <span style="font-size:12.5px;color:var(--quiet);font-weight:600;" id="zoneLockLbl">현재 구역 고정 (저장 후 다음 번호 자동)</span>
+        <span style="font-size:12.5px;color:var(--quiet);font-weight:600;" id="zoneLockLbl">저장 후 QR 번호 비움 (새로 스캔)</span>
         <button class="btn-sub" id="nextNumBtn" type="button" style="min-height:34px;font-size:12.5px;padding:0 10px;">다음 번호 +1</button>
       </div>
       <div class="row-2">
@@ -1251,7 +1251,7 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
         showStatus($("saveStatus"), `✓ 기기 저장됨: ${qr_code} · ${item_name} ${qty}`, "ok");
         showToast(`✅ 저장되었습니다! ${qr_code} · ${item_name} (${qty.toLocaleString()} ${unit})`);
       }
-      $("qrInput").value = nextQrNumber(qr_code, zone);
+      $("qrInput").value = "";
       pickedCode = ""; pickedName = ""; lastAiQueryText = ""; $("itemSearch").value = ""; $("barcodeInput").value = ""; $("qtyInput").value = ""; $("memoInput").value = "";
       resetBundleCalc();
       ac.innerHTML = ""; ac.classList.remove("show");
@@ -1304,9 +1304,6 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
   });
   if (cfg.lastZone && ZONE_MAP[cfg.lastZone]) {
     $("zoneSelect").value = cfg.lastZone;
-  }
-  if (!$("qrInput").value.trim()) {
-    $("qrInput").value = nextQrNumber("", $("zoneSelect").value);
   }
   function renderWorkCatUI() {
     const wc = cfg.workCat || "";
