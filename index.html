@@ -166,6 +166,7 @@ video { width: 100%; max-height: 300px; object-fit: cover; display: block; }
           <select id="zoneSelect"></select>
         </div>
       </div>
+      <div id="zoneLocationBox" class="hint" style="margin-top:8px;padding:8px 11px;border-radius:10px;background:var(--fill);font-weight:600;color:var(--text);"></div>
 
       <label class="field-label" for="itemSearch" id="lblItem">② 품목 찾기 (글자 입력 또는 바코드 사진)</label>
       <div class="row-2" style="grid-template-columns:1fr auto;">
@@ -285,9 +286,23 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
   const zSel = $("zoneSelect");
   ZONES.forEach(([code, bldg, desc, cat]) => {
     const o = document.createElement("option");
-    o.value = code; o.textContent = `${code} (${bldg} · ${CAT[cat].ko})`;
+    o.value = code; o.textContent = `${code} (${bldg} · ${desc || CAT[cat].ko})`;
     zSel.appendChild(o);
   });
+  function formatZoneLoc(code) {
+    const z = ZONE_MAP[code];
+    if (!z) return "";
+    const catName = CAT[z[3]] ? CAT[z[3]].ko : "";
+    return `${z[0]} · ${z[1]} · ${z[2] || catName} (${catName})`;
+  }
+  function updateZoneLocBox() {
+    const z = $("zoneSelect").value;
+    const zinfo = ZONE_MAP[z];
+    const el = $("zoneLocationBox");
+    if (!el || !zinfo) return;
+    const col = CAT[zinfo[3]] ? CAT[zinfo[3]].hex : "#666";
+    el.innerHTML = `<span class="dot" style="background:${col};width:10px;height:10px;margin-right:6px;"></span>위치: ${escapeHtml(formatZoneLoc(z))}`;
+  }
 
   function persist() { try { localStorage.setItem(STORE_KEY, JSON.stringify(records)); } catch (e) {} }
   function showStatus(el, msg, cls) { el.textContent = msg; el.className = "status show " + (cls || ""); }
@@ -327,12 +342,12 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
         $("itemSearch").value = pickedName ? `${pickedName} (${pickedCode})` : pickedCode;
         $("qtyInput").value = ex.qty; $("unitSelect").value = ex.unit || "EA";
         $("memoInput").value = ex.memo || ""; $("delBtn").classList.remove("hidden");
-        showStatus($("scanStatus"), `✓ ${up} 기존 기록 불러옴`, "ok");
+        showStatus($("scanStatus"), `✓ ${up} [${formatZoneLoc(z)}] 기존 기록 불러옴`, "ok");
       } else {
         $("delBtn").classList.add("hidden");
-        showStatus($("scanStatus"), `✓ 구역/QR 인식: ${up}`, "ok");
+        showStatus($("scanStatus"), `✓ 인식: ${up} · 위치: ${formatZoneLoc(z)}`, "ok");
       }
-      updateSteps(); return;
+      updateZoneLocBox(); updateSteps(); return;
     }
     // Always collect barcode in its own field!
     $("barcodeInput").value = text;
@@ -452,7 +467,7 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
   $("zoneSelect").addEventListener("change", () => {
     const z = $("zoneSelect").value;
     if (!$("qrInput").value.trim() || !$("qrInput").value.toUpperCase().startsWith(z+"-")) $("qrInput").value = nextQrNumber("", z);
-    updateSteps();
+    updateZoneLocBox(); updateSteps();
   });
   $("nextNumBtn").addEventListener("click", () => {
     $("qrInput").value = nextQrNumber($("qrInput").value, $("zoneSelect").value);
@@ -544,7 +559,7 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
     box.innerHTML = totalHtml + filtered.map(r => {
       const z = ZONE_MAP[r.zone]; const col = (z && CAT[z[3]]) ? CAT[z[3]].hex : "#6B7280";
       return `<div class="list-row">
-        <div><div><span class="zone-pill" style="background:${col};">${escapeHtml(r.qr_code)}</span> <span class="ac-meta">${escapeHtml(r.zone)} ${escapeHtml(r.worker||"")}</span></div>
+        <div><div><span class="zone-pill" style="background:${col};">${escapeHtml(r.qr_code)}</span> <span class="ac-meta">${escapeHtml(z ? z[1] + " · " + (z[2] || (CAT[z[3]]?CAT[z[3]].ko:"")) : r.zone)} ${escapeHtml(r.worker||"")}</span></div>
         <div class="ac-title" style="margin-top:3px;">${escapeHtml(r.item_name||"-")}</div>
         <div class="ac-meta">${escapeHtml(r.item_code||"")} ${escapeHtml(r.memo||"")} · ${escapeHtml(r.updated_at||"")}</div></div>
         <div class="list-qty">${Number(r.qty).toLocaleString()}<div class="ac-meta">${escapeHtml(r.unit||"")}</div></div>
@@ -569,7 +584,7 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
     $("exportCsv").href = URL.createObjectURL(new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" }));
   }
 
-  updateSteps(); buildCsv();
+  updateZoneLocBox(); updateSteps(); buildCsv();
   if (cfg.sheetUrl) {
     fetch(cfg.sheetUrl).then(r => r.json()).then(j => {
       if (j.ok && Array.isArray(j.records) && j.records.length) {
