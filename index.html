@@ -492,6 +492,106 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
   }
 
 
+  function resizeImageForOcr(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 1280;
+        let w = img.width, h = img.height;
+        if (Math.max(w, h) > maxDim) {
+          const sc = maxDim / Math.max(w, h);
+          w = Math.round(w * sc); h = Math.round(h * sc);
+        }
+        const cv = document.createElement("canvas");
+        cv.width = w; cv.height = h;
+        const ctx = cv.getContext("2d");
+        ctx.drawImage(img, 0, 0, w, h);
+        // Grayscale + contrast boost so orange/colored label text reads cleanly
+        try {
+          const imd = ctx.getImageData(0, 0, w, h);
+          const d = imd.data;
+          for (let i = 0; i < d.length; i += 4) {
+            // Weight red/green less so orange text darkens strongly against white!
+            const lum = 0.2 * d[i] + 0.55 * d[i+1] + 0.25 * d[i+2];
+            let v = (lum - 145) * 1.85 + 128;
+            if (v < 0) v = 0; if (v > 255) v = 255;
+            d[i] = d[i+1] = d[i+2] = v;
+          }
+          ctx.putImageData(imd, 0, 0);
+        } catch (err) {}
+        URL.revokeObjectURL(url);
+        resolve(cv);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("이미지 읽기 실패")); };
+      img.src = url;
+    });
+  }
+
+  function rankItemsByOcrText(rawText, aiInfo) {
+    const info = aiInfo || {};
+    const txt = String(rawText || "").toLowerCase();
+    const cleaned = txt.replace(/[^0-9a-z가-힣.\s]/g, " ");
+    const STOP = new Set(["880","188","100","200","kg","ml","ea","박스","용기","라벨","파우치","원료","완제품","제품","상품","주식회사","안성시","공단로","판매원","제조원","사용","보관","주의","사항","방법","특징","성분명","내용량","총중량","위생용품","경기도","업소용","대용량","실속","실속형","정직한","표시","assacom","아사컴","tamsa","coupang","쿠팡"]);
+    const tokens = Array.from(new Set(cleaned.split(/\s+/).filter(t => {
+      if (t.length < 2 || STOP.has(t)) return false;
+      if (/^\d+$/.test(t)) return false;
+      return true;
+    })));
+    const brandTokens = String(info.brand || "").toLowerCase().replace(/[^0-9a-z가-힣\s]/g, " ").split(/\s+/).filter(t => t.length >= 2 && !/^[a-z]+$/.test(t));
+    const weightNorm = String(info.weight || "").toLowerCase().replace(/\s+/g, "").replace(/[a-z]+$/g, "");
+    const hasDetergent = /세제/.test(txt);
+    const hasRinse = /린스/.test(txt);
+    const zCatFilter = catFilterOn ? currentZoneCat() : "";
+    const zoneCat = currentZoneCat() || "";
+    const kindMap = { "라벨":"L", "박스":"B", "용기":"C", "파우치":"P", "원료":"M", "완제품":"F" };
+    const aiCat = kindMap[String(info.kind || "").trim()] || "";
+    const prefCat = cfg.workCat || aiCat || zoneCat;
+
+    const scored = [];
+    for (let k = 0; k < ITEMS.length; k++) {
+      const it = ITEMS[k];
+      const cat = it[2] || "";
+      if (zCatFilter && cat !== zCatFilter) continue;
+      const code = String(it[0] || "").toLowerCase();
+      const name = String(it[1] || "").toLowerCase();
+      const nameCompact = name.replace(/[^0-9a-z가-힣.]/g, "");
+      let sc = 0;
+
+      // Strong brand match (탐사, 식자재왕, 황제, 이츠미, 곰소...)
+      for (const bt of brandTokens) {
+        if (name.includes(bt) || code.includes(bt)) sc += 38;
+      }
+
+      // Token matching (with 2-char Korean stem so 식기 matches 식기세척기!)
+      for (const tk of tokens) {
+        if (name.includes(tk)) sc += Math.min(18, tk.length * 4);
+        else if (code.includes(tk)) sc += 10;
+        else if (tk.length >= 4 && name.includes(tk.slice(0, 2))) sc += 8;
+        else if (tk.length >= 4 && nameCompact.includes(tk)) sc += 12;
+      }
+
+      // Weight / volume match (18.75, 13, 12.5...)
+      if (weightNorm && nameCompact.includes(weightNorm)) sc += 18;
+
+      // 세제 vs 린스 disambiguation (never let 린스 beat 세제!)
+      if (hasDetergent && name.includes("세제")) sc += 14;
+      if (hasRinse && name.includes("린스")) sc += 14;
+      if (hasDetergent && !hasRinse && name.includes("린스")) sc -= 24;
+      if (hasRinse && !hasDetergent && name.includes("세제")) sc -= 24;
+
+      if (sc <= 0) continue;
+
+      // Soft boost for current zone category (e.g. A-L1 -> 라벨 goes right to #1!)
+      if (prefCat && cat === prefCat) sc += 16;
+      else if (aiCat && cat === aiCat) sc += 8;
+
+      scored.push([sc, it]);
+    }
+    scored.sort((a, b) => b[0] - a[0]);
+    return scored.slice(0, 12).map(x => x[1]);
+  }
+
   function imageFileToJpegBase64(file) {
     return new Promise((resolve, reject) => {
       const url = URL.createObjectURL(file);
