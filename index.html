@@ -112,6 +112,13 @@ video { width: 100%; max-height: 300px; object-fit: cover; display: block; }
 .calc-box { background: var(--fill); border-radius: var(--r-el); padding: 10px; margin-top: 6px; display: none; }
 .calc-box.show { display: block; }
 .calc-box input { background: var(--card); min-height: 42px; }
+  .ab-wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+  .ab-btn { border: 2px solid #353945; background: #1e212a; color: #f2f4f8; border-radius: 14px; padding: 14px 12px; text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 4px; transition: border-color .15s, background .15s; }
+  .ab-btn.active { border-color: #2e7d32; background: #1a2d1c; }
+  .ab-kind { font-size: 15px; font-weight: 800; color: #fff; }
+  .ab-name { font-size: 13px; color: #d8dce6; line-height: 1.3; word-break: keep-all; }
+  .ab-code { font-size: 11px; color: #8b93a7; font-family: monospace; }
+  .ab-more { width: 100%; margin-top: 8px; padding: 8px; border: 1px solid #353945; background: transparent; color: #9aa2b5; border-radius: 10px; font-size: 12px; cursor: pointer; }
 </style>
 </head>
 <body>
@@ -622,6 +629,41 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
     showStatus(ist, msg, "ok");
   }
 
+  function renderTwoBigChoices(matches, topL, topF, activeItem, ist, msg) {
+    const pair = [];
+    if (topL) pair.push({ label: "🏷️ 라벨", item: topL });
+    if (topF) pair.push({ label: "📦 완제품", item: topF });
+    if (pair.length === 0) {
+      showCandidateList(matches, ist, msg);
+      return;
+    }
+    const btnsHtml = pair.map(({ label, item }) => {
+      const isActive = activeItem && activeItem[0] === item[0];
+      return `<button type="button" class="ab-btn${isActive ? " active" : ""}" data-code="${escapeHtml(item[0])}" data-name="${escapeHtml(item[1])}">
+        <div class="ab-kind">${label}</div>
+        <div class="ab-name">${escapeHtml(item[1])}</div>
+        <div class="ab-code">${escapeHtml(item[0])}</div>
+      </button>`;
+    }).join("");
+    const moreHtml = matches.length > pair.length ? `<button type="button" class="ab-more" id="abMoreBtn">다른 후보 더 보기 (${matches.length}개)</button>` : "";
+    ac.innerHTML = `<div class="ab-wrap">${btnsHtml}</div>${moreHtml}`;
+    ac.classList.add("show");
+    ac.querySelectorAll(".ab-btn").forEach(b => b.addEventListener("click", () => {
+      ac.querySelectorAll(".ab-btn").forEach(x => x.classList.remove("active"));
+      b.classList.add("active");
+      pickedCode = b.dataset.code; pickedName = b.dataset.name;
+      $("itemSearch").value = `${pickedName} (${pickedCode})`;
+      updateSteps(); $("qtyInput").focus();
+    }));
+    const moreBtn = $("abMoreBtn");
+    if (moreBtn) {
+      moreBtn.addEventListener("click", () => {
+        showCandidateList(matches, ist, msg);
+      });
+    }
+    showStatus(ist, msg, "ok");
+  }
+
   $("itemCamInput").addEventListener("change", async e => {
     const file = e.target.files[0]; if (!file) return;
     const ist = $("itemPhotoStatus");
@@ -665,17 +707,18 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
             const matches = rankItemsByOcrText(queryText, r);
             const bcNote = collectedBarcode ? ` · 바코드 ${collectedBarcode}` : "";
             if (matches.length) {
-              const top = matches[0];
+              const topL = matches.find(m => m[2] === "L") || null;
+              const topF = matches.find(m => m[2] === "F") || null;
+              const preferF = String(r.kind || "").trim() === "완제품";
+              const top = preferF ? (topF || matches[0]) : (topL || matches[0]);
               pickedCode = top[0]; pickedName = top[1];
               const topCat = CAT[top[2]] ? CAT[top[2]].ko : "";
               $("itemSearch").value = `${pickedName} (${pickedCode})`;
               updateSteps();
-              if (matches.length === 1) {
-                ac.classList.remove("show");
-                showStatus(ist, `✓ 자동 선택됨: [${topCat}] ${pickedName} (${pickedCode})${bcNote}`, "ok");
-              } else {
-                showCandidateList(matches, ist, `✓ 자동 선택됨: [${topCat}] ${pickedName} (${pickedCode})${bcNote} — 다른 거면 아래서 변경`);
-              }
+              renderTwoBigChoices(
+                matches, topL, topF, top, ist,
+                `✓ 자동 선택: [${topCat}] ${pickedName}${bcNote} — 아래 큰 버튼으로 라벨/완제품 전환!`
+              );
               $("qtyInput").focus();
               btn.disabled = false; btn.textContent = origBtn;
               return;
