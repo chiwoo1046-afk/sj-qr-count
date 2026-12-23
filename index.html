@@ -160,7 +160,7 @@ video { width: 100%; max-height: 300px; object-fit: cover; display: block; }
   <header>
     <h1 id="appTitle">성진켐 QR 재고실사</h1>
     <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
-      <span id="verBadge" style="font-size:10.5px;font-weight:800;color:#64748B;background:#E2E8F0;padding:3px 7px;border-radius:999px;">v65</span>
+      <span id="verBadge" style="font-size:10.5px;font-weight:800;color:#64748B;background:#E2E8F0;padding:3px 7px;border-radius:999px;">v66</span>
       <span id="netBadge" style="font-size:11px;font-weight:800;color:#1B5E20;background:#E8F5E9;padding:4px 8px;border-radius:999px;">● 온라인</span>
       <button class="pill-btn" id="sheetBadge" type="button">시트 설정</button>
       <button class="pill-btn" id="langBtn" type="button">EN</button>
@@ -434,11 +434,11 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
   }
 
   const VOICE_FILES = {
-    scan: "./audio/scan.mp3?v=65",
-    match: "./audio/match.mp3?v=65",
-    saved: "./audio/saved.mp3?v=65",
-    zonedone: "./audio/zonedone.mp3?v=65",
-    warn: "./audio/warn.mp3?v=65",
+    scan: "./audio/scan.mp3?v=66",
+    match: "./audio/match.mp3?v=66",
+    saved: "./audio/saved.mp3?v=66",
+    zonedone: "./audio/zonedone.mp3?v=66",
+    warn: "./audio/warn.mp3?v=66",
   };
   const VOICE_AUDIO = {};
   Object.entries(VOICE_FILES).forEach(([k, src]) => {
@@ -458,29 +458,24 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
     const isWarn = String(ko).includes("확인") || String(ko).includes("다른 작업자") || String(ko).includes("차이");
     if (lang !== "en") {
       const key = pickVoiceKey(ko);
-      const a = VOICE_AUDIO[key];
-      if (a) {
+      const src = VOICE_FILES[key];
+      if (src) {
         try {
-          a.currentTime = 0;
+          const a = new Audio(src);
           a.volume = 1;
           const p = a.play();
           if (p && typeof p.catch === "function") {
-            p.catch(() => playChime(isWarn ? "warn" : "ok"));
+            p.catch((err) => {
+              playChime(isWarn ? "warn" : "ok");
+              const tb = $("testVoiceBtn");
+              if (tb && String(ko).includes("테스트")) tb.textContent = "⚠️ 차단됨: " + (err && err.name || "error");
+            });
           }
           return;
         } catch (e) {}
       }
     }
     playChime(isWarn ? "warn" : "ok");
-    try {
-      if (!("speechSynthesis" in window)) return;
-      const text = lang === "en" ? (en || ko) : ko;
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = lang === "en" ? "en-US" : "ko-KR";
-      u.volume = 1; u.rate = 1.05;
-      window.speechSynthesis.cancel();
-      setTimeout(() => { try { window.speechSynthesis.speak(u); } catch (e) {} }, 40);
-    } catch (e) {}
   }
   function updateNetBadge() {
     const el = $("netBadge"); if (!el) return;
@@ -511,8 +506,26 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
   }
   if ($("testVoiceBtn")) {
     $("testVoiceBtn").addEventListener("click", () => {
+      const tb = $("testVoiceBtn");
       unlockAudio();
-      speakMsg("저장되었습니다", "Saved");
+      tb.textContent = "🔊 재생 중... (저장되었습니다)";
+      try {
+        const a = new Audio("./audio/saved.mp3?v=66");
+        a.volume = 1;
+        a.onended = () => { tb.textContent = "🔊 피클 목소리 테스트"; };
+        a.onerror = () => { tb.textContent = "⚠️ 음성 파일 로드 실패"; };
+        const p = a.play();
+        if (p && typeof p.catch === "function") {
+          p.catch(err => {
+            playChime("ok");
+            tb.textContent = "⚠️ 자동재생 차단(" + (err && err.name || "") + ") — 한 번 더 눌러주세요";
+          });
+        }
+      } catch (e) {
+        playChime("ok");
+        tb.textContent = "⚠️ 재생 오류: " + e.message;
+      }
+      setTimeout(() => { if (tb.textContent.includes("재생 중")) tb.textContent = "🔊 피클 목소리 테스트"; }, 2500);
     });
   }
   function formatAgo(ts) {
