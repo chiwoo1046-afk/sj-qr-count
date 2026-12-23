@@ -160,7 +160,7 @@ video { width: 100%; max-height: 300px; object-fit: cover; display: block; }
   <header>
     <h1 id="appTitle">성진켐 QR 재고실사</h1>
     <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
-      <span id="verBadge" style="font-size:10.5px;font-weight:800;color:#64748B;background:#E2E8F0;padding:3px 7px;border-radius:999px;">v69</span>
+      <span id="verBadge" style="font-size:10.5px;font-weight:800;color:#64748B;background:#E2E8F0;padding:3px 7px;border-radius:999px;">v70</span>
       <span id="netBadge" style="font-size:11px;font-weight:800;color:#1B5E20;background:#E8F5E9;padding:4px 8px;border-radius:999px;">● 온라인</span>
       <button class="pill-btn" id="sheetBadge" type="button">시트 설정</button>
       <select class="pill-btn" id="langSelect" aria-label="Language" style="padding:3px 6px;font-size:11px;cursor:pointer;outline:none;"><option value="ko">🇰🇷 한국어</option><option value="th">🇹🇭 ไทย</option><option value="vi">🇻🇳 Tiếng Việt</option><option value="uz">🇺🇿 Oʻzbek</option><option value="km">🇰🇭 ខ្មែរ</option></select>
@@ -285,10 +285,6 @@ video { width: 100%; max-height: 300px; object-fit: cover; display: block; }
         <button type="button" class="wc-chip" data-wc="M">🧪 원료</button>
       </div>
       <input id="sheetUrlInput" type="hidden">
-      <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13.5px;font-weight:700;color:#111827;cursor:pointer;">
-        <input type="checkbox" id="voiceToggle" checked style="width:18px;height:18px;accent-color:#1B5E20;">
-        🔊 음성 안내 켜기 ("스캔 완료" · "저장되었습니다")
-      </label>
       <button class="btn-main" id="saveCfgBtn" type="button" style="margin-top:12px;">설정 저장</button>
       <p class="hint">이름과 작업 품목군은 이 폰에 자동 저장돼요.</p>
       <div class="status" id="cfgStatus"></div>
@@ -399,9 +395,7 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
 
   // --- v62 helpers: voice TTS, online/pending badge, zone done, outlier warning ---
   function isVoiceOn() {
-    const el = $("voiceToggle");
-    if (el) return el.checked;
-    return cfg.voice !== false;
+    return true;
   }
   let _audioCtx = null;
   const VOICE_FILES = {
