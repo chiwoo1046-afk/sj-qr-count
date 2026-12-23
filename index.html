@@ -168,7 +168,10 @@ video { width: 100%; max-height: 300px; object-fit: cover; display: block; }
       </div>
       <div id="zoneLocationBox" class="hint" style="margin-top:8px;padding:8px 11px;border-radius:10px;background:var(--fill);font-weight:600;color:var(--text);"></div>
 
-      <label class="field-label" for="itemSearch" id="lblItem">② 품목 찾기 (바코드·라벨 글자 사진 가능)</label>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin:12px 0 6px;gap:8px;">
+        <label class="field-label" for="itemSearch" id="lblItem" style="margin:0;">② 품목 찾기 (바코드·라벨 글자 사진)</label>
+        <button type="button" id="catFilterBtn" class="pill-btn" style="padding:4px 10px;font-size:11.5px;background:var(--key);color:var(--on-key);"></button>
+      </div>
       <div class="row-2" style="grid-template-columns:1fr auto;">
         <input id="itemSearch" placeholder="품목명 또는 코드 (예: 정직한, 리오락스)">
         <button class="btn-sub" id="itemPhotoBtn" type="button" style="min-height:46px;">사진·바코드</button>
@@ -276,7 +279,7 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
   const urlParams = new URLSearchParams(location.search);
   if (urlParams.get("sheet")) { cfg.sheetUrl = urlParams.get("sheet"); localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); }
 
-  let lang = "ko", pickedCode = "", pickedName = "", camStream = null, scanTimer = null;
+  let lang = "ko", pickedCode = "", pickedName = "", camStream = null, scanTimer = null, catFilterOn = true;
   const $ = id => document.getElementById(id);
 
   $("workerInput").value = cfg.worker || "";
@@ -302,6 +305,26 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
     if (!el || !zinfo) return;
     const col = CAT[zinfo[3]] ? CAT[zinfo[3]].hex : "#666";
     el.innerHTML = `<span class="dot" style="background:${col};width:10px;height:10px;margin-right:6px;"></span>위치: ${escapeHtml(formatZoneLoc(z))}`;
+    updateCatFilterBtn();
+  }
+  function currentZoneCat() {
+    const z = ZONE_MAP[$("zoneSelect").value];
+    return z ? z[3] : "";
+  }
+  function updateCatFilterBtn() {
+    const btn = $("catFilterBtn");
+    if (!btn) return;
+    const cat = currentZoneCat();
+    const name = CAT[cat] ? CAT[cat].ko : "전체";
+    if (catFilterOn && cat) {
+      btn.textContent = `${name}만 보기 ON`;
+      btn.style.background = "var(--key)";
+      btn.style.color = "var(--on-key)";
+    } else {
+      btn.textContent = "전체 품목 보기";
+      btn.style.background = "var(--fill)";
+      btn.style.color = "var(--quiet)";
+    }
   }
 
   function persist() { try { localStorage.setItem(STORE_KEY, JSON.stringify(records)); } catch (e) {} }
@@ -451,8 +474,10 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
     const tokens = Array.from(new Set(clean.split(/\s+/).filter(t => t.length >= 2)));
     const compact = clean.replace(/\s+/g, "");
     const scored = [];
+    const zCat = catFilterOn ? currentZoneCat() : "";
     for (let i = 0; i < ITEMS.length; i++) {
       const it = ITEMS[i];
+      if (zCat && it[2] !== zCat) continue;
       const hay = (it[0] + " " + it[1]).toLowerCase();
       const hayC = hay.replace(/[^0-9a-z가-힣]/g, "");
       let score = 0;
@@ -592,8 +617,10 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
     pickedCode = ""; pickedName = ""; updateSteps();
     if (!q) { ac.classList.remove("show"); ac.innerHTML = ""; return; }
     const hits = [];
+    const zCat = catFilterOn ? currentZoneCat() : "";
     for (let i = 0; i < ITEMS.length; i++) {
       const it = ITEMS[i];
+      if (zCat && it[2] !== zCat) continue;
       if (it[0].toLowerCase().includes(q) || it[1].toLowerCase().includes(q)) { hits.push(it); if (hits.length >= 12) break; }
     }
     if (!hits.length) { ac.classList.remove("show"); ac.innerHTML = ""; return; }
@@ -718,6 +745,11 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
     $("exportCsv").href = URL.createObjectURL(new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" }));
   }
 
+  $("catFilterBtn").addEventListener("click", () => {
+    catFilterOn = !catFilterOn;
+    updateCatFilterBtn();
+    $("itemSearch").dispatchEvent(new Event("input"));
+  });
   updateZoneLocBox(); updateSteps(); buildCsv();
   if (cfg.sheetUrl) {
     fetch(cfg.sheetUrl).then(r => r.json()).then(j => {
