@@ -177,6 +177,7 @@ video { width: 100%; max-height: 300px; object-fit: cover; display: block; }
         <button class="btn-sub" id="itemPhotoBtn" type="button" style="min-height:46px;">사진·바코드</button>
       </div>
       <input type="file" id="itemCamInput" accept="image/*" capture="environment" class="hidden">
+      <div class="status" id="itemPhotoStatus"></div>
       <div class="ac-list" id="acList"></div>
       <div id="barcodeRow" style="margin-top:8px;">
         <label class="field-label" for="barcodeInput" style="margin:0 0 4px;">바코드 (자동 수집 · 시트 J열)</label>
@@ -501,6 +502,12 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
 
   $("itemCamInput").addEventListener("change", async e => {
     const file = e.target.files[0]; if (!file) return;
+    const ist = $("itemPhotoStatus");
+    const btn = $("itemPhotoBtn");
+    const origBtn = btn.textContent;
+    btn.disabled = true; btn.textContent = "읽는 중...";
+    showStatus(ist, "사진 분석 시작...", "");
+
     // Step 1: Silently collect barcode in background (do NOT stop text search!)
     let collectedBarcode = "";
     if ("BarcodeDetector" in window) {
@@ -514,42 +521,53 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
         }
       } catch (err) {}
     }
+
     // Step 2: ALWAYS run Korean+English OCR first to match item by printed text!
-    showStatus($("scanStatus"), (collectedBarcode ? `✓ 바코드(${collectedBarcode}) 수집됨 · ` : "") + "라벨 글자 읽는 중... (첫 1회는 3~5초)", "");
     try {
       const cv = await resizeImageForOcr(file);
+      const dataUrl = cv.toDataURL("image/jpeg", 0.9);
+      showStatus(ist, (collectedBarcode ? `✓ 바코드(${collectedBarcode}) 수집됨 · ` : "") + "한글 인식 준비 중... (첫 1회는 5초 정도)", "");
       const Tess = await loadTesseract();
-      const res = await Tess.recognize(cv, "kor+eng");
+      const res = await Tess.recognize(dataUrl, "kor+eng", {
+        logger: m => {
+          if (m && typeof m.progress === "number") {
+            const pct = Math.round(m.progress * 100);
+            const label = m.status === "recognizing text" ? "라벨 글자 읽는 중" : "인식기 준비 중";
+            showStatus(ist, (collectedBarcode ? `✓ 바코드(${collectedBarcode}) · ` : "") + `${label}... ${pct}%`, "");
+          }
+        }
+      });
       const rawText = (res && res.data && res.data.text) ? res.data.text.trim() : "";
       if (!rawText) {
-        showStatus($("scanStatus"), "글자를 못 읽었어요. 조금 더 가까이 밝게 찍어 주세요!", "err");
+        showStatus(ist, "글자를 못 읽었어요. 조금 더 가까이 밝게 찍어 주세요!", "err");
         return;
       }
-      // Also check if OCR caught a 13-digit EAN barcode number!
       const ean = rawText.replace(/[^0-9]/g, "").match(/880\d{10}/);
       if (ean && !$("barcodeInput").value.trim()) $("barcodeInput").value = ean[0];
       const matches = rankItemsByOcrText(rawText);
+      const preview = rawText.replace(/\s+/g, " ").slice(0, 36);
       if (matches.length) {
         ac.innerHTML = matches.map(it => `<button type="button" class="ac-item" data-code="${escapeHtml(it[0])}" data-name="${escapeHtml(it[1])}">
           <div><div class="ac-title"><span class="dot" style="background:${CAT[it[2]]?CAT[it[2]].hex:'#666'};"></span>${escapeHtml(it[1])}</div>
           <div class="ac-meta">${escapeHtml(it[0])}</div></div></button>`).join("");
         ac.classList.add("show");
-        ac.querySelectorAll(".ac-item").forEach(btn => btn.addEventListener("click", () => {
-          pickedCode = btn.dataset.code; pickedName = btn.dataset.name;
+        ac.querySelectorAll(".ac-item").forEach(b => b.addEventListener("click", () => {
+          pickedCode = b.dataset.code; pickedName = b.dataset.name;
           $("itemSearch").value = `${pickedName} (${pickedCode})`; ac.classList.remove("show");
+          ist.classList.remove("show");
           updateSteps(); $("qtyInput").focus();
         }));
-        const preview = rawText.replace(/\s+/g, " ").slice(0, 40);
-        showStatus($("scanStatus"), `✓ 글자 인식 완료 ("${preview}...") → 아래 후보를 선택하세요!`, "ok");
-        $("itemSearch").scrollIntoView({ behavior: "smooth", block: "center" });
+        showStatus(ist, `✓ "${preview}..." 인식! 아래 후보를 눌러 주세요.`, "ok");
       } else {
-        const preview = rawText.replace(/\s+/g, " ").slice(0, 50);
-        showStatus($("scanStatus"), `글자 읽음("${preview}...") — 일치 후보가 없어 직접 검색해 주세요.`, "err");
+        showStatus(ist, `글자 읽음("${preview}...") — 이 구역(${catFilterOn && currentZoneCat() ? CAT[currentZoneCat()].ko : "전체"})에 일치 후보가 없어요. 위 스위치로 전체 보기 눌러 보세요!`, "err");
       }
     } catch (err) {
-      showStatus($("scanStatus"), "OCR 오류: " + err.message, "err");
+      showStatus(ist, "인식 오류: " + (err && err.message ? err.message : err), "err");
+    } finally {
+      btn.disabled = false; btn.textContent = origBtn;
     }
   });
+
   $("camInput").addEventListener("change", async e => {
     const file = e.target.files[0]; if (!file) return;
     if ("BarcodeDetector" in window) {
