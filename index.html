@@ -232,12 +232,12 @@ video { width: 100%; max-height: 300px; object-fit: cover; display: block; }
       <div class="bc-box" id="bundleCalcBox">
         <div class="bc-row-lbl"><span id="bcPerLbl"><b>1묶음 수량</b></span><button type="button" class="bc-add" id="bcResetBtn">초기화</button></div>
         <input class="bc-in" id="bcPer" type="number" inputmode="decimal" placeholder="이전실사 수량: 000개" style="margin-bottom:8px;">
-        <div class="bc-row-lbl"><span><b>몇 묶음</b> (단·줄별로 입력)</span><span style="display:flex;gap:4px;"><button type="button" class="bc-add" id="bcDelBundle" style="color:#C62828;background:#FFEBEE;border-color:#C62828;">- 칸</button><button type="button" class="bc-add" id="bcAddBundle">+ 묶음칸</button></span></div>
+        <div class="bc-row-lbl"><span><b>몇 묶음</b> (단·줄별로 입력)</span><span style="display:flex;gap:4px;"><button type="button" class="bc-add" id="bcAddBundle">+ 묶음칸</button><button type="button" class="bc-add" id="bcDelBundle" style="color:#C62828;background:#FFEBEE;border-color:#C62828;">- 묶음칸</button></span></div>
         <div class="bc-grid" id="bcBundles">
           <input class="bc-in bc-b" type="number" inputmode="decimal" placeholder="묶음1">
           <input class="bc-in bc-b" type="number" inputmode="decimal" placeholder="묶음2">
         </div>
-        <div class="bc-row-lbl"><span><b>낱개</b> (박스기본)</span><span style="display:flex;gap:4px;"><button type="button" class="bc-add" id="bcDelLoose" style="color:#C62828;background:#FFEBEE;border-color:#C62828;">- 칸</button><button type="button" class="bc-add" id="bcAddLoose">+ 낱개칸</button></span></div>
+        <div class="bc-row-lbl"><span><b>낱개</b> (박스기본)</span><span style="display:flex;gap:4px;"><button type="button" class="bc-add" id="bcAddLoose">+ 낱개칸</button><button type="button" class="bc-add" id="bcDelLoose" style="color:#C62828;background:#FFEBEE;border-color:#C62828;">- 낱개칸</button></span></div>
         <div class="bc-grid" id="bcLooses">
           <input class="bc-in bc-l" type="number" inputmode="decimal" placeholder="낱개1">
           <input class="bc-in bc-l" type="number" inputmode="decimal" placeholder="낱개2">
