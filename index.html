@@ -308,8 +308,9 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
   const ITEM_MAP = Object.create(null); ITEMS.forEach(it => { ITEM_MAP[it[0]] = it; });
   const ZONE_MAP = Object.create(null); ZONES.forEach(z => { ZONE_MAP[z[0]] = z; });
 
+  const DEFAULT_SHEET_URL = "https://script.google.com/macros/s/AKfycbxSuNvNrgMA0ZnhgFJ4WlD5dnFFlUyH_kCxn1qu0xyt06MKEnIHiPATN4PMpC13w3g/exec";
   let records = [];
-  let cfg = { worker: "", sheetUrl: "https://script.google.com/macros/s/AKfycbxSuNvNrgMA0ZnhgFJ4WlD5dnFFlUyH_kCxn1qu0xyt06MKEnIHiPATN4PMpC13w3g/exec" };
+  let cfg = { worker: "", sheetUrl: DEFAULT_SHEET_URL };
   try { const r = localStorage.getItem(STORE_KEY); if (r) records = JSON.parse(r); } catch (e) {}
   try { const c = localStorage.getItem(CFG_KEY); if (c) cfg = Object.assign(cfg, JSON.parse(c)); } catch (e) {}
   // Allow ?sheet=... query param for 1-tap team sharing!
@@ -379,6 +380,7 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
   }
   function showStatus(el, msg, cls) { el.textContent = msg; el.className = "status show " + (cls || ""); }
   function escapeHtml(s) { return String(s??"").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+  const esc = escapeHtml;
   function updateSteps() {
     const hasQr = Boolean($("qrInput").value.trim());
     const hasItem = Boolean(pickedCode || $("itemSearch").value.trim());
@@ -1346,8 +1348,6 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
       });
     }).catch(() => {});
   }
-})();
-
   function syncFilledStates() {
     updateSteps();
     document.querySelectorAll('input:not([type="file"]):not([type="hidden"]):not([type="checkbox"]), select').forEach(el => {
@@ -1362,6 +1362,7 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
   document.addEventListener("click", () => setTimeout(syncFilledStates, 60), true);
   setInterval(syncFilledStates, 450);
   syncFilledStates();
+})();
 </script>
 </body>
 </html>
