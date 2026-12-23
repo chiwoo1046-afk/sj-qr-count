@@ -183,6 +183,10 @@ video { width: 100%; max-height: 300px; object-fit: cover; display: block; }
         </div>
       </div>
       <div id="zoneLocationBox" class="hint" style="margin-top:8px;padding:8px 11px;border-radius:10px;background:var(--fill);font-weight:600;color:var(--text);"></div>
+      <div id="savedAtQrBox" class="hidden" style="margin-top:8px;padding:10px 12px;border-radius:12px;background:#FFF8E1;border:1px solid #F59E0B;">
+        <div id="savedAtQrTitle" style="font-size:12px;font-weight:800;color:#92400E;margin-bottom:6px;"></div>
+        <div id="savedAtQrList" style="display:flex;flex-direction:column;gap:6px;"></div>
+      </div>
 
       <div style="display:flex;justify-content:space-between;align-items:center;margin:12px 0 6px;gap:8px;">
         <label class="field-label" for="itemSearch" id="lblItem" style="margin:0;">② 품목 찾기 <span style="color:#e65100;font-weight:700;">(바코드 꼭 보이게 사진촬영)</span></label>
@@ -317,7 +321,7 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
     const catName = CAT[z[3]] ? CAT[z[3]].ko : "";
     return `${z[0]} · ${z[1]} · ${z[2] || catName} (${catName})`;
   }
-  function updateZoneLocBox() {
+  function updateZoneLocBox() { setTimeout(renderSavedAtQr, 0);
     const z = $("zoneSelect").value;
     const zinfo = ZONE_MAP[z];
     const el = $("zoneLocationBox");
@@ -350,9 +354,9 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
   let toastTimer = null;
   function showToast(msg) {
     const el = $("saveToast"); if (!el) return;
-    const clean = String(msg || "").replace(/^✅\s*/, "").replace(/^저장되었습니다!?\s*/, "").trim();
+    const clean = String(msg || "").replace(/^[✅🗑️]+\s*/, "").replace(/^(저장|삭제)되었습니다!?\s*/, "").trim();
     const titleEl = $("saveToastTitle"); const subEl = $("saveToastSub");
-    if (titleEl) titleEl.textContent = "저장되었습니다!";
+    const isDel = String(msg || "").includes("삭제"); const icoEl = el.querySelector(".save-toast-ico"); if (icoEl) icoEl.textContent = isDel ? "🗑️" : "✅"; if (titleEl) titleEl.textContent = isDel ? "삭제되었습니다!" : "저장되었습니다!";
     if (subEl) { subEl.textContent = clean; subEl.style.display = clean ? "block" : "none"; }
     el.classList.add("show");
     if (toastTimer) clearTimeout(toastTimer);
@@ -414,7 +418,7 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
         $("delBtn").classList.add("hidden");
         showStatus($("scanStatus"), `✓ 인식: ${up} · 위치: ${formatZoneLoc(z)}`, "ok");
       }
-      updateZoneLocBox(); updateSteps(); return;
+      updateZoneLocBox(); renderSavedAtQr(); updateSteps(); return;
     }
     // Always collect barcode in its own field!
     $("barcodeInput").value = text;
@@ -865,7 +869,7 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
   $("nextNumBtn").addEventListener("click", () => {
     $("qrInput").value = nextQrNumber($("qrInput").value, $("zoneSelect").value);
     pickedCode = ""; pickedName = ""; $("itemSearch").value = ""; $("barcodeInput").value = ""; $("qtyInput").value = ""; $("memoInput").value = ""; resetBundleCalc(); ac.innerHTML = ""; ac.classList.remove("show"); $("itemPhotoStatus").classList.remove("show");
-    $("delBtn").classList.add("hidden"); updateSteps(); $("itemSearch").focus();
+    $("delBtn").classList.add("hidden"); renderSavedAtQr(); updateSteps(); $("itemSearch").focus();
   });
 
   const ac = $("acList");
@@ -957,6 +961,66 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
   });
   $("bcResetBtn").addEventListener("click", resetBundleCalc);
 
+
+  function renderSavedAtQr() {
+    const box = $("savedAtQrBox"), list = $("savedAtQrList"), title = $("savedAtQrTitle");
+    if (!box || !list || !title) return;
+    const qr = ($("qrInput").value || "").trim().toUpperCase();
+    const matches = qr ? records.filter(r => r.qr_code === qr) : [];
+    if (!matches.length) { box.classList.add("hidden"); list.innerHTML = ""; return; }
+    title.textContent = `이 QR(${qr})에 저장된 품목 ${matches.length}건 · 눌러서 수정/삭제`;
+    list.innerHTML = matches.map((r, i) => `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;background:#FFFFFF;border:1px solid #FCD34D;border-radius:10px;padding:8px 10px;">
+        <div style="min-width:0;flex:1;">
+          <div style="font-size:13px;font-weight:700;color:#111827;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(r.item_name || r.item_code)}</div>
+          <div style="font-size:12px;color:#525B66;">${Number(r.qty).toLocaleString()} ${esc(r.unit || "EA")}${r.memo ? " · " + esc(r.memo) : ""}</div>
+        </div>
+        <button type="button" data-edit-idx="${i}" style="border:1px solid #1B5E20;background:#E8F5E9;color:#1B5E20;font-weight:700;font-size:12px;border-radius:8px;padding:6px 10px;cursor:pointer;">수정</button>
+        <button type="button" data-del-idx="${i}" style="border:1px solid #C62828;background:#FFEBEE;color:#C62828;font-weight:700;font-size:12px;border-radius:8px;padding:6px 10px;cursor:pointer;">삭제</button>
+      </div>`).join("");
+    list.querySelectorAll("[data-edit-idx]").forEach(btn => btn.addEventListener("click", () => {
+      const r = matches[Number(btn.dataset.editIdx)]; if (!r) return;
+      pickedCode = r.item_code; pickedName = r.item_name;
+      $("itemSearch").value = r.item_name ? `${r.item_name} (${r.item_code})` : r.item_code;
+      $("barcodeInput").value = r.barcode || "";
+      $("qtyInput").value = r.qty;
+      $("unitSelect").value = r.unit || "EA";
+      $("memoInput").value = r.memo || "";
+      if (typeof applyPackUnit === "function") applyPackUnit(r.item_code);
+      $("delBtn").classList.remove("hidden");
+      showStatus($("saveStatus"), `수정 모드: ${r.qr_code} · ${r.item_name} (수량 고친 뒤 저장 누르면 덮어쓰기!)`, "ok");
+      updateSteps();
+      $("qtyInput").focus();
+    }));
+    list.querySelectorAll("[data-del-idx]").forEach(btn => btn.addEventListener("click", () => {
+      const r = matches[Number(btn.dataset.delIdx)]; if (!r) return;
+      deleteRecord(r.qr_code, r.item_code, r.item_name);
+    }));
+    box.classList.remove("hidden");
+  }
+  function deleteRecord(qr_code, item_code, item_name) {
+    records = records.filter(r => !(r.qr_code === qr_code && r.item_code === item_code));
+    persist();
+    if (cfg.sheetUrl) {
+      fetch(cfg.sheetUrl, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ action: "delete", qr_code, item_code }) }).catch(()=>{});
+    }
+    if (pickedCode === item_code) {
+      pickedCode = ""; pickedName = ""; $("itemSearch").value = ""; $("barcodeInput").value = ""; $("qtyInput").value = ""; $("memoInput").value = "";
+      $("delBtn").classList.add("hidden");
+    }
+    renderSavedAtQr();
+    showStatus($("saveStatus"), `삭제됨: ${qr_code} · ${item_name || item_code}`, "ok");
+    showToast(`🗑️ 삭제되었습니다! ${qr_code} · ${item_name || item_code}`);
+    updateSteps();
+  }
+  $("delBtn").addEventListener("click", () => {
+    const qr_code = $("qrInput").value.trim().toUpperCase();
+    const item_code = pickedCode || $("itemSearch").value.trim();
+    if (!qr_code || !item_code) return;
+    deleteRecord(qr_code, item_code, pickedName || item_code);
+  });
+  $("qrInput").addEventListener("input", renderSavedAtQr);
+
   $("saveBtn").addEventListener("click", async () => {
     const qr_code = $("qrInput").value.trim().toUpperCase();
     const zone = $("zoneSelect").value;
@@ -976,7 +1040,7 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
     }
     const now = new Date();
     const updated_at = `${now.getMonth()+1}/${now.getDate()} ${String(now.getHours()).padStart(2,"0")}:${String(now.getMinutes()).padStart(2,"0")}`;
-    const rec = { qr_code, zone, item_code, item_name, qty, unit, memo, worker: cfg.worker || "", barcode, updated_at };
+    const rec = { action: "upsert", qr_code, zone, item_code, item_name, qty, unit, memo, worker: cfg.worker || "", barcode, updated_at };
     const idx = records.findIndex(r => r.qr_code === qr_code && r.item_code === item_code);
     if (idx >= 0) records[idx] = rec; else records.push(rec);
     records.sort(compareQr);
@@ -998,7 +1062,7 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
     resetBundleCalc();
     ac.innerHTML = ""; ac.classList.remove("show");
     $("itemPhotoStatus").classList.remove("show");
-    $("delBtn").classList.add("hidden"); updateSteps(); $("itemSearch").focus();
+    $("delBtn").classList.add("hidden"); renderSavedAtQr(); updateSteps(); $("itemSearch").focus();
   });
 
   if ($("findInput")) $("findInput").addEventListener("input", renderFind);
