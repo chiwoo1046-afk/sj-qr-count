@@ -709,6 +709,7 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
     pickedCode = "";
     pickedName = label;
     $("itemSearch").value = label;
+    if (typeof resetBundleCalc === "function") resetBundleCalc();
     const memoEl = $("memoInput");
     if (memoEl && !memoEl.value.includes("[미등록]")) {
       memoEl.value = memoEl.value.trim() ? `[미등록] ${memoEl.value.trim()}` : "[미등록]";
