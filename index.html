@@ -160,7 +160,7 @@ video { width: 100%; max-height: 300px; object-fit: cover; display: block; }
   <header>
     <h1 id="appTitle">성진켐 QR 재고실사</h1>
     <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
-      <span id="verBadge" style="font-size:10.5px;font-weight:800;color:#64748B;background:#E2E8F0;padding:3px 7px;border-radius:999px;">v74</span>
+      <span id="verBadge" style="font-size:10.5px;font-weight:800;color:#64748B;background:#E2E8F0;padding:3px 7px;border-radius:999px;">v75</span>
       <span id="netBadge" style="font-size:11px;font-weight:800;color:#1B5E20;background:#E8F5E9;padding:4px 8px;border-radius:999px;">● 온라인</span>
       <button class="pill-btn" id="sheetBadge" type="button">시트 설정</button>
       <select class="pill-btn" id="langSelect" aria-label="Language" style="padding:3px 6px;font-size:11px;cursor:pointer;outline:none;"><option value="ko">🇰🇷 한국어</option><option value="th">🇹🇭 ไทย</option><option value="vi">🇻🇳 Tiếng Việt</option><option value="uz">🇺🇿 Oʻzbek</option><option value="km">🇰🇭 ខ្មែរ</option></select>
@@ -1780,24 +1780,6 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
       apBtn.onclick = () => { m.style.display = "none"; m.classList.add("hidden"); finalizeSave("append"); };
       $("dupCancelBtn").onclick = () => { m.style.display = "none"; m.classList.add("hidden"); };
       return;
-    }
-    // 3) Outlier warning vs v9 stock qty (if baseQty > 0 and diff > ±50%)
-    const stockBase = (window.STOCK_QTY_MAP && item_code in window.STOCK_QTY_MAP) ? Number(window.STOCK_QTY_MAP[item_code] || 0) : 0;
-    if (stockBase > 0 && !existing) {
-      const ratio = qty / stockBase;
-      if (ratio > 1.5 || ratio < 0.5) {
-        const m = $("dupModal"), info = $("dupModalInfo");
-        const owBtn = $("dupOverwriteBtn"), apBtn = $("dupAppendBtn");
-        owBtn.style.display = "none";
-        apBtn.textContent = "✅ 이 수량이 맞아요 (저장)";
-        const pct = Math.round((ratio - 1) * 100);
-        info.innerHTML = `<span style="color:#B45309;font-weight:800;">⚠️ 수량 차이 주의! (${pct > 0 ? "+" : ""}${pct}%)</span><br><b>${esc(item_name)}</b><br>이전실사/기준 재고: <b>${stockBase.toLocaleString()} EA</b><br>지금 입력: <b style="color:#B91C1C;">${qty.toLocaleString()} ${esc(unit)}</b><br><span style="font-size:12px;color:#64748B;">BOX ↔ EA 단위 착오나 묶음 수량 오입력이 아닌지 확인해 주세요!</span>`;
-        m.style.display = "flex"; m.classList.remove("hidden");
-        speakMsg("수량 차이를 확인해 주세요", "Check quantity difference");
-        apBtn.onclick = () => { m.style.display = "none"; m.classList.add("hidden"); finalizeSave("append"); };
-        $("dupCancelBtn").onclick = () => { m.style.display = "none"; m.classList.add("hidden"); };
-        return;
-      }
     }
     if (existing) {
       const m = $("dupModal"), info = $("dupModalInfo");
