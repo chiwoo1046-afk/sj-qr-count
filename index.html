@@ -114,6 +114,7 @@ video { width: 100%; max-height: 300px; object-fit: cover; display: block; }
   .ab-name { font-size: 13px; color: #374151; font-weight: 600; line-height: 1.3; word-break: keep-all; }
   .ab-code { font-size: 11px; color: #64748B; font-family: monospace; }
   .ab-more { width: 100%; margin-top: 8px; padding: 8px; border: 1px solid #CBD5E1; background: #F8FAFC; color: #475569; border-radius: 10px; font-size: 12px; font-weight: 700; cursor: pointer; }
+  .unreg-btn { width: 100%; margin-top: 8px; padding: 11px 12px; border: 1.5px dashed #EA580C; background: #FFF7ED; color: #C2410C; border-radius: 12px; font-size: 13px; font-weight: 800; cursor: pointer; text-align: center; line-height: 1.35; }
   .wc-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; }
   .wc-chip { padding: 11px 6px; border-radius: 12px; border: 1.5px solid #CBD5E1; background: #F4F6F9; color: #374151; font-size: 13.5px; font-weight: 700; cursor: pointer; text-align: center; transition: all .15s ease; }
   .wc-chip.active { border: 2px solid #1B5E20; background: #1B5E20; color: #FFFFFF; box-shadow: 0 4px 12px rgba(27,94,32,.28); }
@@ -689,8 +690,9 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
   function showCandidateList(matches, ist, msg) {
     ac.innerHTML = matches.map(it => `<button type="button" class="ac-item" data-code="${escapeHtml(it[0])}" data-name="${escapeHtml(it[1])}">
       <div><div class="ac-title"><span class="dot" style="background:${CAT[it[2]]?CAT[it[2]].hex:'#666'};"></span>${escapeHtml(it[1])}</div>
-      <div class="ac-meta">${CAT[it[2]] ? "[" + CAT[it[2]].ko + "] " : ""}${escapeHtml(it[0])}</div></div></button>`).join("");
+      <div class="ac-meta">${CAT[it[2]] ? "[" + CAT[it[2]].ko + "] " : ""}${escapeHtml(it[0])}</div></div></button>`).join("") + makeUnregBtnHtml(lastAiQueryText);
     ac.classList.add("show");
+    bindUnregBtn(ac);
     ac.querySelectorAll(".ac-item").forEach(b => b.addEventListener("click", () => {
       pickedCode = b.dataset.code; pickedName = b.dataset.name; if (typeof applyPackForItem === "function") applyPackForItem(pickedCode);
       $("itemSearch").value = `${pickedName} (${pickedCode})`; ac.classList.remove("show");
@@ -698,6 +700,33 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
       updateSteps(); $("qtyInput").focus();
     }));
     showStatus(ist, msg, "ok");
+  }
+
+  let lastAiQueryText = "";
+  function applyUnregisteredItem(rawLabel) {
+    const label = String(rawLabel || lastAiQueryText || $("itemSearch").value || "").trim();
+    if (!label) return;
+    pickedCode = "";
+    pickedName = label;
+    $("itemSearch").value = label;
+    const memoEl = $("memoInput");
+    if (memoEl && !memoEl.value.includes("[미등록]")) {
+      memoEl.value = memoEl.value.trim() ? `[미등록] ${memoEl.value.trim()}` : "[미등록]";
+    }
+    ac.classList.remove("show");
+    showStatus($("itemPhotoStatus"), `➕ 미등록 품목으로 입력됐어요! 수량만 넣고 저장하세요.`, "ok");
+    updateSteps();
+    $("qtyInput").focus();
+  }
+  function makeUnregBtnHtml(labelText) {
+    const clean = String(labelText || "").trim();
+    if (!clean) return "";
+    const shortLabel = clean.length > 26 ? clean.slice(0, 26) + "…" : clean;
+    return `<button type="button" class="unreg-btn" data-unreg="${escapeHtml(clean)}">➕ 리스트에 없음 — "${escapeHtml(shortLabel)}"로 입력</button>`;
+  }
+  function bindUnregBtn(container) {
+    const ub = container.querySelector(".unreg-btn");
+    if (ub) ub.addEventListener("click", () => applyUnregisteredItem(ub.dataset.unreg));
   }
 
   function renderTwoBigChoices(matches, topL, topF, activeItem, ist, msg) {
@@ -717,7 +746,8 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
       </button>`;
     }).join("");
     const moreHtml = matches.length > pair.length ? `<button type="button" class="ab-more" id="abMoreBtnList">다른 후보 더 보기 (${matches.length}개)</button>` : "";
-    ac.innerHTML = `<div class="ab-wrap">${btnsHtml}</div>${moreHtml}`;
+    const unregHtml = makeUnregBtnHtml(lastAiQueryText);
+    ac.innerHTML = `<div class="ab-wrap">${btnsHtml}</div>${moreHtml}${unregHtml}`;
     ac.classList.add("show");
     ac.querySelectorAll(".ab-btn").forEach(b => b.addEventListener("click", () => {
       ac.querySelectorAll(".ab-btn").forEach(x => x.classList.remove("active"));
@@ -732,6 +762,7 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
         showCandidateList(matches, ist, msg);
       });
     }
+    bindUnregBtn(ac);
     showStatus(ist, msg, "ok");
   }
 
@@ -784,6 +815,7 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
             $("barcodeInput").value = collectedBarcode;
           }
           const queryText = [r.brand, r.product_name, r.weight, r.kind].filter(Boolean).join(" ").trim();
+          lastAiQueryText = queryText;
           if (queryText) {
             const matches = rankItemsByOcrText(queryText, r);
             const bcNote = collectedBarcode ? ` · 바코드 ${collectedBarcode}` : "";
@@ -801,10 +833,12 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
                 const wcMatches = matches.filter(m => m[2] === cfg.workCat);
                 const listToShow = wcMatches.length ? wcMatches : matches;
                 const moreHtml = listToShow.length > 1 ? `<button type="button" class="ab-more" id="abMoreBtnTop">다른 후보 더 보기 (${listToShow.length}개)</button>` : "";
-                ac.innerHTML = moreHtml;
-                if (moreHtml) {
+                const unregHtml = makeUnregBtnHtml(lastAiQueryText);
+                ac.innerHTML = moreHtml + unregHtml;
+                if (moreHtml || unregHtml) {
                   ac.classList.add("show");
-                  $("abMoreBtnTop").addEventListener("click", () => showCandidateList(listToShow, ist, `✓ [${topCat}] 후보 선택`));
+                  if (moreHtml) $("abMoreBtnTop").addEventListener("click", () => showCandidateList(listToShow, ist, `✓ [${topCat}] 후보 선택`));
+                  bindUnregBtn(ac);
                 } else {
                   ac.classList.remove("show");
                 }
@@ -819,8 +853,8 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
               btn.disabled = false; btn.textContent = origBtn;
               return;
             }
-            $("itemSearch").value = queryText;
-            showStatus(ist, `✓ AI 인식: "${queryText}"${bcNote} (검색창에 넣어 두었어요!)`, "ok");
+            applyUnregisteredItem(queryText);
+            showStatus(ist, `➕ 리스트에 없는 품목이에요: "${queryText}"${bcNote} — [미등록] 표시 후 수량만 입력하세요!`, "ok");
             btn.disabled = false; btn.textContent = origBtn;
             return;
           }
@@ -919,7 +953,7 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
   });
   $("nextNumBtn").addEventListener("click", () => {
     $("qrInput").value = nextQrNumber($("qrInput").value, $("zoneSelect").value);
-    pickedCode = ""; pickedName = ""; $("itemSearch").value = ""; $("barcodeInput").value = ""; $("qtyInput").value = ""; $("memoInput").value = ""; resetBundleCalc(); ac.innerHTML = ""; ac.classList.remove("show"); $("itemPhotoStatus").classList.remove("show");
+    pickedCode = ""; pickedName = ""; lastAiQueryText = ""; $("itemSearch").value = ""; $("barcodeInput").value = ""; $("qtyInput").value = ""; $("memoInput").value = ""; resetBundleCalc(); ac.innerHTML = ""; ac.classList.remove("show"); $("itemPhotoStatus").classList.remove("show");
     $("delBtn").classList.add("hidden"); renderSavedAtQr(); updateSteps(); $("itemSearch").focus();
   });
 
@@ -1201,7 +1235,7 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
         showToast(`✅ 저장되었습니다! ${qr_code} · ${item_name} (${qty.toLocaleString()} ${unit})`);
       }
       $("qrInput").value = nextQrNumber(qr_code, zone);
-      pickedCode = ""; pickedName = ""; $("itemSearch").value = ""; $("barcodeInput").value = ""; $("qtyInput").value = ""; $("memoInput").value = "";
+      pickedCode = ""; pickedName = ""; lastAiQueryText = ""; $("itemSearch").value = ""; $("barcodeInput").value = ""; $("qtyInput").value = ""; $("memoInput").value = "";
       resetBundleCalc();
       ac.innerHTML = ""; ac.classList.remove("show");
       $("itemPhotoStatus").classList.remove("show");
