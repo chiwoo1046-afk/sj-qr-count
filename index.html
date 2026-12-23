@@ -1055,9 +1055,10 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
     const unit = $("unitSelect").value;
     const memo = $("memoInput").value.trim();
     const barcode = $("barcodeInput").value.trim();
-    if (!qr_code) { showStatus($("saveStatus"), "QR 번호를 입력하거나 찍어 주세요.", "err"); return; }
-    if (!item_code) { showStatus($("saveStatus"), "② 품목을 먼저 선택해 주세요.", "err"); return; }
-    if (Number.isNaN(qty)) { showStatus($("saveStatus"), "③ 수량을 입력해 주세요.", "err"); return; }
+    if (!cfg.worker) { showStatus($("saveStatus"), "설정 탭에서 작업자 이름을 먼저 입력해 주세요!", "err"); showToast("⚠️ 설정 탭에서 작업자 이름을 먼저 입력해 주세요!"); return; }
+    if (!qr_code) { showStatus($("saveStatus"), "① QR 번호를 찍거나 입력해 주세요!", "err"); showToast("⚠️ ① QR 번호를 찍거나 입력해 주세요!"); $("qrInput").focus(); return; }
+    if (!item_code) { showStatus($("saveStatus"), "② 품목 사진을 찍거나 검색해 선택해 주세요!", "err"); showToast("⚠️ ② 품목 사진을 찍거나 검색해 선택해 주세요!"); $("itemSearch").focus(); return; }
+    if (Number.isNaN(qty) || qty <= 0) { showStatus($("saveStatus"), "③ 수량을 입력해 주세요! (아래 묶음 계산기 사용 가능)", "err"); showToast("⚠️ ③ 수량을 입력해 주세요!"); $("qtyInput").focus(); return; }
     if (barcode && item_code) {
       bmap[barcode] = item_code;
       try { localStorage.setItem(BMAP_KEY, JSON.stringify(bmap)); } catch (e) {}
