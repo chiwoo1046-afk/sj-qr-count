@@ -174,6 +174,10 @@ video { width: 100%; max-height: 300px; object-fit: cover; display: block; }
       </div>
       <input type="file" id="itemCamInput" accept="image/*" capture="environment" class="hidden">
       <div class="ac-list" id="acList"></div>
+      <div id="barcodeRow" style="margin-top:8px;">
+        <label class="field-label" for="barcodeInput" style="margin:0 0 4px;">바코드 (자동 수집 · 시트 J열)</label>
+        <input id="barcodeInput" placeholder="사진·바코드 스캔 시 자동 입력" inputmode="numeric">
+      </div>
 
       <div class="row-2" style="margin-top:12px;">
         <div>
@@ -254,6 +258,9 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
 (function () {
   const STORE_KEY = "sj_qr_live_v1";
   const CFG_KEY = "sj_qr_cfg_v1";
+  const BMAP_KEY = "sj_qr_bmap_v1";
+  let bmap = {};
+  try { const b = localStorage.getItem(BMAP_KEY); if (b) bmap = JSON.parse(b); } catch (e) {}
   const CAT = window.CATALOG.catMeta;
   const ZONES = window.CATALOG.zones;
   const ITEMS = window.CATALOG.items;
@@ -327,14 +334,17 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
       }
       updateSteps(); return;
     }
-    const hit = ITEMS.find(it => it[0] === text || it[0].toLowerCase() === text.toLowerCase());
+    // Always collect barcode in its own field!
+    $("barcodeInput").value = text;
+    const mappedCode = bmap[text];
+    const hit = ITEMS.find(it => it[0] === text || it[0].toLowerCase() === text.toLowerCase() || (mappedCode && it[0] === mappedCode));
     if (hit) {
       pickedCode = hit[0]; pickedName = hit[1];
       $("itemSearch").value = `${hit[1]} (${hit[0]})`;
-      showStatus($("scanStatus"), `✓ 품목 매칭: ${hit[1]}`, "ok");
+      showStatus($("scanStatus"), `✓ 바코드 수집 + 품목 자동 매칭: ${hit[1]}`, "ok");
     } else {
-      $("itemSearch").value = text;
-      showStatus($("scanStatus"), `✓ 바코드 읽음: ${text}`, "ok");
+      showStatus($("scanStatus"), `✓ 바코드 수집됨: ${text} (품목을 한 번만 선택해 저장하면 다음부턴 자동 매칭!)`, "ok");
+      $("itemSearch").focus();
     }
     updateSteps();
   }
@@ -446,7 +456,7 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
   });
   $("nextNumBtn").addEventListener("click", () => {
     $("qrInput").value = nextQrNumber($("qrInput").value, $("zoneSelect").value);
-    pickedCode = ""; pickedName = ""; $("itemSearch").value = ""; $("qtyInput").value = ""; $("memoInput").value = "";
+    pickedCode = ""; pickedName = ""; $("itemSearch").value = ""; $("barcodeInput").value = ""; $("qtyInput").value = ""; $("memoInput").value = "";
     $("delBtn").classList.add("hidden"); updateSteps(); $("itemSearch").focus();
   });
 
@@ -487,11 +497,16 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
     const qty = parseFloat($("qtyInput").value);
     const unit = $("unitSelect").value;
     const memo = $("memoInput").value.trim();
+    const barcode = $("barcodeInput").value.trim();
     if (!qr_code) { showStatus($("saveStatus"), "QR 번호를 입력하거나 찍어 주세요.", "err"); return; }
     if (Number.isNaN(qty)) { showStatus($("saveStatus"), "수량을 입력해 주세요.", "err"); return; }
+    if (barcode && item_code) {
+      bmap[barcode] = item_code;
+      try { localStorage.setItem(BMAP_KEY, JSON.stringify(bmap)); } catch (e) {}
+    }
     const now = new Date();
     const updated_at = `${now.getMonth()+1}/${now.getDate()} ${String(now.getHours()).padStart(2,"0")}:${String(now.getMinutes()).padStart(2,"0")}`;
-    const rec = { qr_code, zone, item_code, item_name, qty, unit, memo, worker: cfg.worker || "", updated_at };
+    const rec = { qr_code, zone, item_code, item_name, qty, unit, memo, worker: cfg.worker || "", barcode, updated_at };
     const idx = records.findIndex(r => r.qr_code === qr_code);
     if (idx >= 0) records[idx] = rec; else records.push(rec);
     records.sort((a,b) => a.qr_code.localeCompare(b.qr_code));
@@ -548,8 +563,8 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
     }));
   }
   function buildCsv() {
-    const lines = [["QR번호","구역코드","품목코드","품목명","수량","단위","메모","작업자","수정시각"].join(",")];
-    records.forEach(r => lines.push([r.qr_code,r.zone,r.item_code,r.item_name,r.qty,r.unit,r.memo,r.worker,r.updated_at]
+    const lines = [["QR번호","구역코드","품목코드","품목명","수량","단위","메모","작업자","바코드","수정시각"].join(",")];
+    records.forEach(r => lines.push([r.qr_code,r.zone,r.item_code,r.item_name,r.qty,r.unit,r.memo,r.worker,r.barcode||"",r.updated_at]
       .map(v => `"${String(v??"").replace(/"/g,'""')}"`).join(",")));
     $("exportCsv").href = URL.createObjectURL(new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" }));
   }
