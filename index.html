@@ -168,7 +168,7 @@ video { width: 100%; max-height: 300px; object-fit: cover; display: block; }
       </div>
       <div id="zoneLocationBox" class="hint" style="margin-top:8px;padding:8px 11px;border-radius:10px;background:var(--fill);font-weight:600;color:var(--text);"></div>
 
-      <label class="field-label" for="itemSearch" id="lblItem">② 품목 찾기 (글자 입력 또는 바코드 사진)</label>
+      <label class="field-label" for="itemSearch" id="lblItem">② 품목 찾기 (바코드·라벨 글자 사진 가능)</label>
       <div class="row-2" style="grid-template-columns:1fr auto;">
         <input id="itemSearch" placeholder="품목명 또는 코드 (예: 정직한, 리오락스)">
         <button class="btn-sub" id="itemPhotoBtn" type="button" style="min-height:46px;">사진·바코드</button>
@@ -409,20 +409,118 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
 
   $("camShotBtn").addEventListener("click", () => { $("camInput").value = ""; $("camInput").click(); });
   $("itemPhotoBtn").addEventListener("click", () => { $("itemCamInput").value = ""; $("itemCamInput").click(); });
+  // Lazy-load Tesseract.js only when barcode isn't found (keeps page load instant!)
+  let tessLoading = null;
+  function loadTesseract() {
+    if (window.Tesseract) return Promise.resolve(window.Tesseract);
+    if (tessLoading) return tessLoading;
+    tessLoading = new Promise((resolve, reject) => {
+      const sc = document.createElement("script");
+      sc.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+      sc.onload = () => resolve(window.Tesseract);
+      sc.onerror = () => reject(new Error("OCR 라이브러리 로드 실패 (인터넷 연결 확인)"));
+      document.head.appendChild(sc);
+    });
+    return tessLoading;
+  }
+
+  function resizeImageForOcr(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 1280;
+        let w = img.width, h = img.height;
+        if (Math.max(w, h) > maxDim) {
+          const sc = maxDim / Math.max(w, h);
+          w = Math.round(w * sc); h = Math.round(h * sc);
+        }
+        const cv = document.createElement("canvas");
+        cv.width = w; cv.height = h;
+        cv.getContext("2d").drawImage(img, 0, 0, w, h);
+        URL.revokeObjectURL(url);
+        resolve(cv);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("이미지 읽기 실패")); };
+      img.src = url;
+    });
+  }
+
+  function rankItemsByOcrText(text) {
+    const clean = String(text || "").toLowerCase().replace(/[^0-9a-z가-힣\s]/g, " ");
+    const tokens = Array.from(new Set(clean.split(/\s+/).filter(t => t.length >= 2)));
+    const compact = clean.replace(/\s+/g, "");
+    const scored = [];
+    for (let i = 0; i < ITEMS.length; i++) {
+      const it = ITEMS[i];
+      const hay = (it[0] + " " + it[1]).toLowerCase();
+      const hayC = hay.replace(/[^0-9a-z가-힣]/g, "");
+      let score = 0;
+      for (let j = 0; j < tokens.length; j++) {
+        const tok = tokens[j];
+        if (hay.includes(tok) || hayC.includes(tok)) {
+          score += tok.length >= 4 ? 5 : (tok.length >= 3 ? 3 : 2);
+        }
+      }
+      // Bonus for 13kg / 2kg / 1L etc. exact volume match
+      const vols = clean.match(/\d+(?:\.\d+)?\s*(?:kg|g|ml|l)/g) || [];
+      for (let v = 0; v < vols.length; v++) {
+        if (hayC.includes(vols[v].replace(/\s+/g, ""))) score += 3;
+      }
+      if (score >= 4) scored.push({ it, score });
+    }
+    scored.sort((a, b) => b.score - a.score);
+    return scored.slice(0, 8).map(x => x.it);
+  }
+
   $("itemCamInput").addEventListener("change", async e => {
     const file = e.target.files[0]; if (!file) return;
-    if (!("BarcodeDetector" in window)) {
-      showStatus($("scanStatus"), "크롬/삼성 인터넷 최신 버전에서 이용해 주세요.", "err");
-      return;
+    // Step 1: Try fast BarcodeDetector first (0.1s)
+    if ("BarcodeDetector" in window) {
+      try {
+        const bmp = await createImageBitmap(file);
+        const det = new BarcodeDetector({ formats: ["ean_13","ean_8","code_128","code_39","qr_code"] });
+        const codes = await det.detect(bmp);
+        if (codes && codes.length) {
+          handleDecoded(codes[0].rawValue, "item");
+          return;
+        }
+      } catch (err) {}
     }
+    // Step 2: No barcode found -> run free on-device Korean+English OCR!
+    showStatus($("scanStatus"), "바코드 없음 → 라벨 글자 읽는 중... (첫 1회는 3~5초 걸려요)", "");
     try {
-      const bmp = await createImageBitmap(file);
-      const det = new BarcodeDetector({ formats: ["ean_13","ean_8","code_128","code_39","qr_code"] });
-      const codes = await det.detect(bmp);
-      if (codes && codes.length) { handleDecoded(codes[0].rawValue, "item"); return; }
-      showStatus($("scanStatus"), "사진에서 바코드를 못 찾았어요. 바코드가 화면에 크게 정면으로 나오게 찍어 주세요!", "err");
+      const cv = await resizeImageForOcr(file);
+      const Tess = await loadTesseract();
+      const res = await Tess.recognize(cv, "kor+eng");
+      const rawText = (res && res.data && res.data.text) ? res.data.text.trim() : "";
+      if (!rawText) {
+        showStatus($("scanStatus"), "글자를 못 읽었어요. 조금 더 가까이 밝게 찍어 주세요!", "err");
+        return;
+      }
+      // Also check if OCR caught a 13-digit EAN barcode number!
+      const ean = rawText.replace(/[^0-9]/g, "").match(/880\d{10}/);
+      if (ean) $("barcodeInput").value = ean[0];
+      const matches = rankItemsByOcrText(rawText);
+      if (matches.length) {
+        ac.innerHTML = matches.map(it => `<button type="button" class="ac-item" data-code="${escapeHtml(it[0])}" data-name="${escapeHtml(it[1])}">
+          <div><div class="ac-title"><span class="dot" style="background:${CAT[it[2]]?CAT[it[2]].hex:'#666'};"></span>${escapeHtml(it[1])}</div>
+          <div class="ac-meta">${escapeHtml(it[0])}</div></div></button>`).join("");
+        ac.classList.add("show");
+        ac.querySelectorAll(".ac-item").forEach(btn => btn.addEventListener("click", () => {
+          pickedCode = btn.dataset.code; pickedName = btn.dataset.name;
+          $("itemSearch").value = `${pickedName} (${pickedCode})`; ac.classList.remove("show");
+          updateSteps(); $("qtyInput").focus();
+        }));
+        const preview = rawText.replace(/\s+/g, " ").slice(0, 40);
+        showStatus($("scanStatus"), `✓ 글자 인식 완료 ("${preview}...") → 아래 후보를 선택하세요!`, "ok");
+        $("itemSearch").scrollIntoView({ behavior: "smooth", block: "center" });
+      } else {
+        const preview = rawText.replace(/\s+/g, " ").slice(0, 50);
+        showStatus($("scanStatus"), `글자 읽음("${preview}...") — 일치 후보가 없어 직접 검색해 주세요.`, "err");
+      }
     } catch (err) {
-      showStatus($("scanStatus"), "오류: " + err.message, "err");
+      showStatus($("scanStatus"), "OCR 오류: " + err.message, "err");
     }
   });
   $("camInput").addEventListener("change", async e => {
