@@ -160,10 +160,10 @@ video { width: 100%; max-height: 300px; object-fit: cover; display: block; }
   <header>
     <h1 id="appTitle">성진켐 QR 재고실사</h1>
     <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
-      <span id="verBadge" style="font-size:10.5px;font-weight:800;color:#64748B;background:#E2E8F0;padding:3px 7px;border-radius:999px;">v66</span>
+      <span id="verBadge" style="font-size:10.5px;font-weight:800;color:#64748B;background:#E2E8F0;padding:3px 7px;border-radius:999px;">v67</span>
       <span id="netBadge" style="font-size:11px;font-weight:800;color:#1B5E20;background:#E8F5E9;padding:4px 8px;border-radius:999px;">● 온라인</span>
       <button class="pill-btn" id="sheetBadge" type="button">시트 설정</button>
-      <button class="pill-btn" id="langBtn" type="button">EN</button>
+      <select class="pill-btn" id="langSelect" aria-label="Language" style="padding:3px 6px;font-size:11px;cursor:pointer;outline:none;"><option value="ko">🇰🇷 한국어</option><option value="th">🇹🇭 ไทย</option><option value="vi">🇻🇳 Tiếng Việt</option><option value="uz">🇺🇿 Oʻzbek</option><option value="km">🇰🇭 ខ្មែរ</option></select>
     </div>
   </header>
 
@@ -325,7 +325,9 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
   const urlParams = new URLSearchParams(location.search);
   if (urlParams.get("sheet")) { cfg.sheetUrl = urlParams.get("sheet"); localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); }
 
-  let lang = "ko", pickedCode = "", pickedName = "", camStream = null, scanTimer = null, catFilterOn = false, lastSavedRec = null;
+  const LANG_KEY = "sj_qr_lang_v1";
+  let lang = (localStorage.getItem(LANG_KEY) || "ko"); if (!["ko","th","vi","uz","km"].includes(lang)) lang = "ko";
+  let _dummyLang = "ko", pickedCode = "", pickedName = "", camStream = null, scanTimer = null, catFilterOn = false, lastSavedRec = null;
   const $ = id => document.getElementById(id);
 
   $("workerInput").value = cfg.worker || "";
@@ -397,16 +399,54 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
     return cfg.voice !== false;
   }
   let _audioCtx = null;
+  const VOICE_FILES = {
+    scan: "./audio/scan.mp3?v=67",
+    match: "./audio/match.mp3?v=67",
+    saved: "./audio/saved.mp3?v=67",
+    zonedone: "./audio/zonedone.mp3?v=67",
+    warn: "./audio/warn.mp3?v=67",
+  };
+  const VOICE_BUFFERS = {};
+  let _buffersLoading = false;
+
+  function ensureAudioCtx() {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    if (!_audioCtx) _audioCtx = new AC();
+    if (_audioCtx.state === "suspended") {
+      try { _audioCtx.resume(); } catch (e) {}
+    }
+    return _audioCtx;
+  }
+
+  async function preloadVoiceBuffers() {
+    if (_buffersLoading) return;
+    const ctx = ensureAudioCtx();
+    if (!ctx) return;
+    _buffersLoading = true;
+    await Promise.all(Object.entries(VOICE_FILES).map(async ([k, url]) => {
+      if (VOICE_BUFFERS[k]) return;
+      try {
+        const res = await fetch(url);
+        const arr = await res.arrayBuffer();
+        const buf = await ctx.decodeAudioData(arr);
+        VOICE_BUFFERS[k] = buf;
+      } catch (e) {}
+    }));
+  }
+
   function unlockAudio() {
     try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (AC) {
-        if (!_audioCtx) _audioCtx = new AC();
-        if (_audioCtx.state === "suspended") _audioCtx.resume();
+      const ctx = ensureAudioCtx();
+      if (ctx) {
+        // Play a 1-sample silent buffer to unlock iOS/Android async playback
+        const b = ctx.createBuffer(1, 1, 22050);
+        const s = ctx.createBufferSource();
+        s.buffer = b;
+        s.connect(ctx.destination);
+        s.start(0);
       }
-      if ("speechSynthesis" in window) {
-        window.speechSynthesis.getVoices();
-      }
+      preloadVoiceBuffers();
     } catch (e) {}
   }
   document.addEventListener("pointerdown", unlockAudio, { passive: true, capture: true });
@@ -415,35 +455,24 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
   function playChime(kind) {
     try {
       if (!isVoiceOn()) return;
-      unlockAudio();
-      if (!_audioCtx) return;
-      const now = _audioCtx.currentTime;
+      const ctx = ensureAudioCtx();
+      if (!ctx) return;
+      const now = ctx.currentTime;
       const notes = kind === "warn" ? [[330, 0, 0.14], [260, 0.16, 0.18]] : [[659.25, 0, 0.11], [880, 0.12, 0.18]];
       notes.forEach(([freq, delay, dur]) => {
-        const osc = _audioCtx.createOscillator();
-        const gain = _audioCtx.createGain();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
         osc.type = kind === "warn" ? "square" : "sine";
         osc.frequency.setValueAtTime(freq, now + delay);
         gain.gain.setValueAtTime(0.001, now + delay);
         gain.gain.exponentialRampToValueAtTime(kind === "warn" ? 0.12 : 0.22, now + delay + 0.015);
         gain.gain.exponentialRampToValueAtTime(0.001, now + delay + dur);
-        osc.connect(gain); gain.connect(_audioCtx.destination);
+        osc.connect(gain); gain.connect(ctx.destination);
         osc.start(now + delay); osc.stop(now + delay + dur + 0.02);
       });
     } catch (e) {}
   }
 
-  const VOICE_FILES = {
-    scan: "./audio/scan.mp3?v=66",
-    match: "./audio/match.mp3?v=66",
-    saved: "./audio/saved.mp3?v=66",
-    zonedone: "./audio/zonedone.mp3?v=66",
-    warn: "./audio/warn.mp3?v=66",
-  };
-  const VOICE_AUDIO = {};
-  Object.entries(VOICE_FILES).forEach(([k, src]) => {
-    try { const a = new Audio(src); a.preload = "auto"; VOICE_AUDIO[k] = a; } catch (e) {}
-  });
   function pickVoiceKey(ko) {
     const s = String(ko || "");
     if (s.includes("스캔")) return "scan";
@@ -453,26 +482,35 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
     if (s.includes("확인") || s.includes("다른 작업자") || s.includes("차이")) return "warn";
     return "saved";
   }
+
   function speakMsg(ko, en) {
     if (!isVoiceOn()) return;
     const isWarn = String(ko).includes("확인") || String(ko).includes("다른 작업자") || String(ko).includes("차이");
-    if (lang !== "en") {
-      const key = pickVoiceKey(ko);
-      const src = VOICE_FILES[key];
-      if (src) {
+    const key = pickVoiceKey(ko);
+    if (lang === "ko" || VOICE_BUFFERS[key]) {
+      const ctx = ensureAudioCtx();
+      const buf = VOICE_BUFFERS[key];
+      if (ctx && buf) {
         try {
-          const a = new Audio(src);
-          a.volume = 1;
-          const p = a.play();
-          if (p && typeof p.catch === "function") {
-            p.catch((err) => {
-              playChime(isWarn ? "warn" : "ok");
-              const tb = $("testVoiceBtn");
-              if (tb && String(ko).includes("테스트")) tb.textContent = "⚠️ 차단됨: " + (err && err.name || "error");
-            });
-          }
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+          src.connect(ctx.destination);
+          src.start(0);
           return;
         } catch (e) {}
+      }
+      // If buffer not yet decoded, fetch & play via Web Audio (or chime fallback)
+      if (ctx && VOICE_FILES[key]) {
+        fetch(VOICE_FILES[key])
+          .then(r => r.arrayBuffer())
+          .then(arr => ctx.decodeAudioData(arr))
+          .then(b => {
+            VOICE_BUFFERS[key] = b;
+            const s = ctx.createBufferSource();
+            s.buffer = b; s.connect(ctx.destination); s.start(0);
+          })
+          .catch(() => playChime(isWarn ? "warn" : "ok"));
+        return;
       }
     }
     playChime(isWarn ? "warn" : "ok");
@@ -510,7 +548,7 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
       unlockAudio();
       tb.textContent = "🔊 재생 중... (저장되었습니다)";
       try {
-        const a = new Audio("./audio/saved.mp3?v=66");
+        const a = new Audio("./audio/saved.mp3?v=67");
         a.volume = 1;
         a.onended = () => { tb.textContent = "🔊 피클 목소리 테스트"; };
         a.onerror = () => { tb.textContent = "⚠️ 음성 파일 로드 실패"; };
@@ -1113,12 +1151,218 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
   });
 
 
-  $("langBtn").addEventListener("click", () => {
-    lang = lang === "ko" ? "en" : "ko";
-    $("langBtn").textContent = lang === "ko" ? "EN" : "한국어";
-    $("liveScanBtn").textContent = lang === "ko" ? "실시간 스캔" : "Live Scan";
-    $("saveBtn").textContent = lang === "ko" ? "③ 저장하고 다음으로" : "③ Save & Next";
-  });
+  const I18N = {
+    ko: {
+      title: "성진켐 QR 재고실사",
+      tab1: "찍기·입력", tab2: "설정",
+      st1: "① 구역·QR", st2: "② 품목 찾기", st3: "③ 수량 저장",
+      scan: "① 구역 QR 스캔",
+      scanHint: "QR 스티커(A-L1-001) 또는 제품 바코드에 카메라를 대면 자동 인식돼요.",
+      nextBtn: "다음 번호 +1",
+      qrLbl: "QR 번호", qrPh: "예: A-L1-001",
+      zoneLbl: "구역코드",
+      zoneDone: "✅ 이 구역 실사 완료 표시",
+      itemLbl: "② 품목 찾기 (바코드 꼭 보이게 사진촬영)",
+      itemPh: "품목명 또는 코드 (예: 정직한, 리오락스)",
+      photoBtn: "② 📷 사진 촬영 (바코드 꼭 보이게)",
+      qtyLbl: "③ 수량", unitLbl: "단위",
+      packLbl: "1묶음 수량", resetBtn: "초기화",
+      bundleLbl: "몇 묶음 (단·줄별로 입력)",
+      bPlus: "+ 묶음칸", bMinus: "- 묶음칸",
+      looseLbl: "낱개 (박스기본)",
+      lPlus: "+ 낱개칸", lMinus: "- 낱개칸",
+      memoLbl: "메모 (선택)", memoPh: "예: 1단 안쪽, 개봉 잔량",
+      saveBtn: "③ 저장하고 다음으로",
+      workerLbl: "작업자 이름 (구글 시트에 함께 기록)", workerPh: "예: 김지남, 팀A",
+      wc: { ALL: "전체", F: "📦 완제품", B: "📫 박스", L: "🏷️ 라벨", C: "🧴 용기", P: "🛍️ 파우치", M: "🧪 원료" },
+      voiceLbl: "🔊 음성 안내 켜기 (\"스캔 완료\" · \"저장되었습니다\")",
+      testVoice: "🔊 피클 목소리 테스트",
+      saveCfg: "설정 저장",
+      cfgHint: "이름과 작업 품목군은 이 폰에 자동 저장돼요.",
+      savedTitle: "저장되었습니다!"
+    },
+    th: {
+      title: "ตรวจนับสต็อก QR (성진켐)",
+      tab1: "สแกน·กรอก", tab2: "ตั้งค่า",
+      st1: "① โซน·QR", st2: "② หาสินค้า", st3: "③ บันทึก",
+      scan: "① สแกน QR โซน",
+      scanHint: "ส่องกล้องไปที่สติ๊กเกอร์ QR (A-L1-001) หรือบาร์โค้ด",
+      nextBtn: "หมายเลขถัดไป +1",
+      qrLbl: "หมายเลข QR", qrPh: "เช่น: A-L1-001",
+      zoneLbl: "รหัสโซน",
+      zoneDone: "✅ ทำเครื่องหมายเสร็จสิ้นโซนนี้",
+      itemLbl: "② ค้นหาสินค้า (ถ่ายรูปให้เห็นบาร์โค้ดชัดๆ)",
+      itemPh: "ชื่อสินค้าหรือรหัส",
+      photoBtn: "② 📷 ถ่ายรูปสินค้า (เห็นบาร์โค้ด)",
+      qtyLbl: "③ จำนวน", unitLbl: "หน่วย",
+      packLbl: "จำนวนต่อ 1 มัด", resetBtn: "รีเซ็ต",
+      bundleLbl: "กี่มัด (กรอกตามแถว)",
+      bPlus: "+ ช่องมัด", bMinus: "- ช่องมัด",
+      looseLbl: "เศษ (กล่อง)",
+      lPlus: "+ ช่องเศษ", lMinus: "- ช่องเศษ",
+      memoLbl: "หมายเหตุ (ถ้ามี)", memoPh: "เช่น: ชั้น 1 ด้านใน",
+      saveBtn: "③ บันทึกและถัดไป",
+      workerLbl: "ชื่อผู้ปฏิบัติงาน", workerPh: "เช่น: สมชาย, ทีมA",
+      wc: { ALL: "ทั้งหมด", F: "📦 สินค้าสำเร็จรูป", B: "📫 กล่อง", L: "🏷️ ฉลาก", C: "🧴 ภาชนะ", P: "🛍️ ถุงเพาช์", M: "🧪 วัตถุดิบ" },
+      voiceLbl: "🔊 เปิดเสียงแจ้งเตือน",
+      testVoice: "🔊 ทดสอบเสียง",
+      saveCfg: "บันทึกการตั้งค่า",
+      cfgHint: "ชื่อและกลุ่มสินค้าจะถูกบันทึกไว้ในมือถือนี้",
+      savedTitle: "บันทึกเรียบร้อยแล้ว!"
+    },
+    vi: {
+      title: "Kiểm kê kho QR (성진켐)",
+      tab1: "Quét·Nhập", tab2: "Cài đặt",
+      st1: "① Khu·QR", st2: "② Tìm hàng", st3: "③ Lưu SL",
+      scan: "① Quét QR khu vực",
+      scanHint: "Hướng camera vào mã QR (A-L1-001) hoặc mã vạch sản phẩm.",
+      nextBtn: "Số tiếp theo +1",
+      qrLbl: "Số QR", qrPh: "VD: A-L1-001",
+      zoneLbl: "Mã khu vực",
+      zoneDone: "✅ Đánh dấu hoàn thành khu vực",
+      itemLbl: "② Tìm sản phẩm (chụp rõ mã vạch)",
+      itemPh: "Tên hoặc mã sản phẩm",
+      photoBtn: "② 📷 Chụp ảnh (rõ mã vạch)",
+      qtyLbl: "③ Số lượng", unitLbl: "Đơn vị",
+      packLbl: "SL 1 bó/kiện", resetBtn: "Đặt lại",
+      bundleLbl: "Số bó/kiện (theo từng hàng)",
+      bPlus: "+ Thêm bó", bMinus: "- Bớt bó",
+      looseLbl: "Lẻ (thùng)",
+      lPlus: "+ Thêm lẻ", lMinus: "- Bớt lẻ",
+      memoLbl: "Ghi chú (tùy chọn)", memoPh: "VD: Tầng 1 bên trong",
+      saveBtn: "③ Lưu và tiếp tục",
+      workerLbl: "Tên nhân viên", workerPh: "VD: Minh, Đội A",
+      wc: { ALL: "Tất cả", F: "📦 Thành phẩm", B: "📫 Hộp/Thùng", L: "🏷️ Tem nhãn", C: "🧴 Chai/Can", P: "🛍️ Túi", M: "🧪 Nguyên liệu" },
+      voiceLbl: "🔊 Bật âm thanh thông báo",
+      testVoice: "🔊 Thử âm thanh",
+      saveCfg: "Lưu cài đặt",
+      cfgHint: "Tên và nhóm hàng được lưu tự động trên máy này.",
+      savedTitle: "Đã lưu thành công!"
+    },
+    uz: {
+      title: "QR Inventarizatsiya (성진켐)",
+      tab1: "Skan·Kiritish", tab2: "Sozlama",
+      st1: "① Hudud·QR", st2: "② Mahsulot", st3: "③ Saqlash",
+      scan: "① Hudud QR skan",
+      scanHint: "Kamerani QR stiker (A-L1-001) yoki shtrix-kodga qarating.",
+      nextBtn: "Keyingi raqam +1",
+      qrLbl: "QR raqam", qrPh: "Masalan: A-L1-001",
+      zoneLbl: "Hudud kodi",
+      zoneDone: "✅ Bu hududni tugallandi deb belgilash",
+      itemLbl: "② Mahsulot topish (shtrix-kod koʻrinsin)",
+      itemPh: "Mahsulot nomi yoki kodi",
+      photoBtn: "② 📷 Rasmga olish (shtrix-kod bilan)",
+      qtyLbl: "③ Soni", unitLbl: "Birlik",
+      packLbl: "1 bogʻlam soni", resetBtn: "Tozalash",
+      bundleLbl: "Nechta bogʻlam",
+      bPlus: "+ Bogʻlam", bMinus: "- Bogʻlam",
+      looseLbl: "Dona (quti)",
+      lPlus: "+ Dona", lMinus: "- Dona",
+      memoLbl: "Izoh (ixtiyoriy)", memoPh: "Masalan: 1-qavat ichkarida",
+      saveBtn: "③ Saqlash va keyingisi",
+      workerLbl: "Xodim ismi", workerPh: "Masalan: Aziz, A-guruh",
+      wc: { ALL: "Hammasi", F: "📦 Tayyor mahsulot", B: "📫 Quti", L: "🏷️ Yorliq", C: "🧴 Idish", P: "🛍️ Paket", M: "🧪 Xomashyo" },
+      voiceLbl: "🔊 Ovozli xabarni yoqish",
+      testVoice: "🔊 Ovozni sinash",
+      saveCfg: "Sozlamani saqlash",
+      cfgHint: "Ism va mahsulot turi shu telefonda saqlanadi.",
+      savedTitle: "Saqlandi!"
+    },
+    km: {
+      title: "រាប់ស្តុក QR (성진켐)",
+      tab1: "ស្កេន·បញ្ចូល", tab2: "ការកំណត់",
+      st1: "① តំបន់·QR", st2: "② ស្វែងរក", st3: "③ រក្សាទុក",
+      scan: "① ស្កេន QR តំបន់",
+      scanHint: "តម្រង់កាមេរ៉ាទៅស្ទីគ័រ QR (A-L1-001) ឬបាកូដ។",
+      nextBtn: "លេខបន្ទាប់ +1",
+      qrLbl: "លេខ QR", qrPh: "ឧ: A-L1-001",
+      zoneLbl: "កូដតំបន់",
+      zoneDone: "✅ សម្គាល់ថាតំបន់នេះរួចរាល់",
+      itemLbl: "② ស្វែងរកទំនិញ (ថតឱ្យច្បាស់បាកូដ)",
+      itemPh: "ឈ្មោះ ឬកូដទំនិញ",
+      photoBtn: "② 📷 ថតរូប (ច្បាស់បាកូដ)",
+      qtyLbl: "③ ចំនួន", unitLbl: "ឯកតា",
+      packLbl: "ចំនួនក្នុង 1 បាច់", resetBtn: "កំណត់ឡើងវិញ",
+      bundleLbl: "ចំនួនបាច់",
+      bPlus: "+ បាច់", bMinus: "- បាច់",
+      looseLbl: "រាយ (ប្រអប់)",
+      lPlus: "+ រាយ", lMinus: "- រាយ",
+      memoLbl: "កំណត់ចំណាំ (ស្រេចចិត្ត)", memoPh: "ឧ: ជាន់ទី1 ខាងក្នុង",
+      saveBtn: "③ រក្សាទុក និងបន្ត",
+      workerLbl: "ឈ្មោះបុគ្គលិក", workerPh: "ឧ: សុខ, ក្រុមA",
+      wc: { ALL: "ទាំងអស់", F: "📦 ទំនិញសម្រេច", B: "📫 ប្រអប់", L: "🏷️ ស្លាក", C: "🧴 ដប/ធុង", P: "🛍️ ថង់", M: "🧪 វត្ថុធាតុដើម" },
+      voiceLbl: "🔊 បើកសំឡេងជូនដំណឹង",
+      testVoice: "🔊 សាកល្បងសំឡេង",
+      saveCfg: "រក្សាទុកការកំណត់",
+      cfgHint: "ឈ្មោះ និងប្រភេទទំនិញត្រូវបានរក្សាទុកក្នុងទូរស័ព្ទនេះ។",
+      savedTitle: "បានរក្សាទុក!"
+    }
+  };
+  function setLbl(forId, text) {
+    const l = document.querySelector(`label[for="${forId}"]`);
+    if (l) l.textContent = text;
+  }
+  function applyLang() {
+    const t = I18N[lang] || I18N.ko;
+    if ($("langSelect")) $("langSelect").value = lang;
+    if ($("appTitle")) $("appTitle").textContent = t.title;
+    if ($("tabScan")) $("tabScan").textContent = t.tab1;
+    const t2 = document.querySelector('.tab[data-tab="export"]'); if (t2) t2.textContent = t.tab2;
+    if ($("st1")) $("st1").textContent = t.st1;
+    if ($("st2")) $("st2").textContent = t.st2;
+    if ($("st3")) $("st3").textContent = t.st3;
+    if ($("liveScanBtn")) $("liveScanBtn").textContent = t.scan;
+    const sh = document.querySelector("#viewScan .hint"); if (sh) sh.textContent = t.scanHint;
+    if ($("nextNumBtn")) $("nextNumBtn").textContent = t.nextBtn;
+    setLbl("qrInput", t.qrLbl);
+    if ($("qrInput")) $("qrInput").placeholder = t.qrPh;
+    setLbl("zoneSelect", t.zoneLbl);
+    if ($("zoneDoneBtn")) $("zoneDoneBtn").textContent = t.zoneDone;
+    setLbl("itemSearch", t.itemLbl);
+    if ($("itemSearch")) $("itemSearch").placeholder = t.itemPh;
+    if ($("itemPhotoBtn")) $("itemPhotoBtn").textContent = t.photoBtn;
+    setLbl("qtyInput", t.qtyLbl);
+    setLbl("unitSelect", t.unitLbl);
+    if ($("bundleResetBtn")) $("bundleResetBtn").textContent = t.resetBtn;
+    if ($("addBundleBtn")) $("addBundleBtn").textContent = t.bPlus;
+    if ($("remBundleBtn")) $("remBundleBtn").textContent = t.bMinus;
+    if ($("addLooseBtn")) $("addLooseBtn").textContent = t.lPlus;
+    if ($("remLooseBtn")) $("remLooseBtn").textContent = t.lMinus;
+    setLbl("memoInput", t.memoLbl);
+    if ($("memoInput")) $("memoInput").placeholder = t.memoPh;
+    if ($("saveBtn")) $("saveBtn").textContent = t.saveBtn;
+    setLbl("workerInput", t.workerLbl);
+    if ($("workerInput")) $("workerInput").placeholder = t.workerPh;
+    if ($("testVoiceBtn") && !$("testVoiceBtn").textContent.includes("⚠️")) $("testVoiceBtn").textContent = t.testVoice;
+    if ($("saveCfgBtn")) $("saveCfgBtn").textContent = t.saveCfg;
+    const ch = document.querySelector("#viewExport .hint"); if (ch) ch.textContent = t.cfgHint;
+    const popT = document.querySelector("#savedModal .sm-title"); if (popT) popT.textContent = t.savedTitle;
+    document.querySelectorAll("#wcChips .wc-chip").forEach(btn => {
+      const k = btn.dataset.wc;
+      if (t.wc[k]) btn.textContent = t.wc[k];
+    });
+    document.querySelectorAll(".bc-top span, .bc-sub span").forEach(sp => {
+      const tx = sp.textContent;
+      if (tx.includes("1묶음") || tx.includes("1 มัด") || tx.includes("1 bó") || tx.includes("1 bog") || tx.includes("1 បាច់")) sp.textContent = t.packLbl;
+      else if (tx.includes("몇 묶음") || tx.includes("กี่มัด") || tx.includes("Số bó") || tx.includes("Nechta bog") || tx.includes("ចំនួនបាច់")) sp.textContent = t.bundleLbl;
+      else if (tx.includes("낱개") || tx.includes("เศษ") || tx.includes("Lẻ") || tx.includes("Dona") || tx.includes("រាយ")) sp.textContent = t.looseLbl;
+    });
+    const vtLbl = $("voiceToggle") && $("voiceToggle").parentElement;
+    if (vtLbl) {
+      const inp = $("voiceToggle");
+      vtLbl.textContent = "";
+      vtLbl.appendChild(inp);
+      vtLbl.appendChild(document.createTextNode(" " + t.voiceLbl));
+    }
+  }
+  if ($("langSelect")) {
+    $("langSelect").addEventListener("change", () => {
+      lang = $("langSelect").value;
+      try { localStorage.setItem(LANG_KEY, lang); } catch (e) {}
+      applyLang();
+    });
+  }
+  applyLang();
 
   $("qrInput").addEventListener("input", updateSteps);
   $("zoneSelect").addEventListener("change", () => {
