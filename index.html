@@ -364,7 +364,7 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
     const el = $("saveToast"); if (!el) return;
     const clean = String(msg || "").replace(/^[✅🗑️]+\s*/, "").replace(/^(저장|삭제)되었습니다!?\s*/, "").trim();
     const titleEl = $("saveToastTitle"); const subEl = $("saveToastSub");
-    const isDel = String(msg || "").includes("삭제"); const icoEl = el.querySelector(".save-toast-ico"); if (icoEl) icoEl.textContent = isDel ? "🗑️" : "✅"; if (titleEl) titleEl.textContent = isDel ? "삭제되었습니다!" : "저장되었습니다!";
+    const ms = String(msg || ""); const isWarn = ms.includes("입력해 주세요") || ms.includes("⚠️"); const isDel = ms.includes("삭제"); const icoEl = el.querySelector(".save-toast-ico"); const boxEl = el.querySelector(".save-toast-box"); if (icoEl) icoEl.textContent = isWarn ? "⚠️" : (isDel ? "🗑️" : "✅"); if (boxEl) { boxEl.style.background = isWarn ? "#B45309" : (isDel ? "#991B1B" : "#1B5E20"); boxEl.style.borderColor = isWarn ? "#F59E0B" : (isDel ? "#EF4444" : "#4CAF50"); } if (titleEl) titleEl.textContent = isWarn ? "확인해 주세요!" : (isDel ? "삭제되었습니다!" : "저장되었습니다!");
     if (subEl) { subEl.textContent = clean; subEl.style.display = clean ? "block" : "none"; }
     el.classList.add("show");
     if (toastTimer) clearTimeout(toastTimer);
@@ -840,7 +840,14 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
   }
 
   $("saveCfgBtn").addEventListener("click", () => {
-    cfg.worker = $("workerInput").value.trim();
+    const wName = $("workerInput").value.trim();
+    if (!wName) {
+      showStatus($("cfgStatus"), "작업자 이름을 먼저 입력해 주세요!", "err");
+      showToast("⚠️ 작업자 이름을 입력해 주세요!");
+      $("workerInput").focus();
+      return;
+    }
+    cfg.worker = wName;
     cfg.sheetUrl = $("sheetUrlInput").value.trim() || cfg.sheetUrl || DEFAULT_SHEET_URL;
     localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
     $("sheetBadge").textContent = cfg.sheetUrl ? "시트 연결됨" : "시트 설정";
