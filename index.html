@@ -123,6 +123,12 @@ video { width: 100%; max-height: 300px; object-fit: cover; display: block; }
   .wc-chip { padding: 10px 4px; border-radius: 10px; border: 2px solid #353945; background: #1e212a; color: #d8dce6; font-size: 13px; font-weight: 700; cursor: pointer; text-align: center; }
   .wc-chip.active { border-color: #2e7d32; background: #1a2d1c; color: #fff; }
   .wc-badge { display: inline-block; margin-left: 6px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: #1a2d1c; border: 1px solid #2e7d32; color: #a5d6a7; cursor: pointer; vertical-align: middle; }
+  .bc-box { margin-top: 10px; background: #14171f; border: 1px solid #2b303c; border-radius: 12px; padding: 12px; }
+  .bc-row-lbl { font-size: 11px; color: #9aa2b5; margin-bottom: 5px; display: flex; justify-content: space-between; align-items: center; }
+  .bc-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
+  .bc-in { width: 100%; padding: 9px 6px; border-radius: 8px; border: 1px solid #353945; background: #1e212a; color: #fff; font-size: 15px; font-weight: 700; text-align: center; box-sizing: border-box; }
+  .bc-add { font-size: 11px; color: #81c784; background: transparent; border: 1px solid #2e7d32; border-radius: 6px; padding: 2px 8px; cursor: pointer; }
+  .bc-res { margin-top: 4px; font-size: 13px; color: #a5d6a7; font-weight: 700; text-align: right; }
 </style>
 </head>
 <body>
@@ -212,14 +218,25 @@ video { width: 100%; max-height: 300px; object-fit: cover; display: block; }
         </div>
       </div>
 
-      <button class="calc-toggle" id="calcToggle" type="button">+ 박스 × 입수 + 낱개 계산기</button>
-      <div class="calc-box" id="calcBox">
-        <div class="row-3">
-          <input id="cBox" type="number" inputmode="decimal" placeholder="박스">
-          <input id="cPer" type="number" inputmode="decimal" placeholder="입수">
-          <input id="cEa" type="number" inputmode="decimal" placeholder="낱개">
+      <div class="bc-box" id="bundleCalcBox">
+        <div class="bc-row-lbl"><span><b>1묶음 수량</b> (입수)</span><button type="button" class="bc-add" id="bcResetBtn">초기화</button></div>
+        <input class="bc-in" id="bcPer" type="number" inputmode="decimal" placeholder="예: 500 (1묶음 수량)" style="margin-bottom:8px;">
+        <div class="bc-row-lbl"><span><b>몇 묶음</b> (단·줄별로 입력)</span><button type="button" class="bc-add" id="bcAddBundle">+ 묶음칸</button></div>
+        <div class="bc-grid" id="bcBundles">
+          <input class="bc-in bc-b" type="number" inputmode="decimal" placeholder="묶음1">
+          <input class="bc-in bc-b" type="number" inputmode="decimal" placeholder="묶음2">
+          <input class="bc-in bc-b" type="number" inputmode="decimal" placeholder="묶음3">
+          <input class="bc-in bc-b" type="number" inputmode="decimal" placeholder="묶음4">
+          <input class="bc-in bc-b" type="number" inputmode="decimal" placeholder="묶음5">
+          <input class="bc-in bc-b" type="number" inputmode="decimal" placeholder="묶음6">
         </div>
-        <button class="btn-sub" id="cApply" type="button" style="width:100%;margin-top:8px;">합계 수량 적용</button>
+        <div class="bc-row-lbl"><span><b>낱개</b> (잔량 입력)</span><button type="button" class="bc-add" id="bcAddLoose">+ 낱개칸</button></div>
+        <div class="bc-grid" id="bcLooses">
+          <input class="bc-in bc-l" type="number" inputmode="decimal" placeholder="낱개1">
+          <input class="bc-in bc-l" type="number" inputmode="decimal" placeholder="낱개2">
+          <input class="bc-in bc-l" type="number" inputmode="decimal" placeholder="낱개3">
+        </div>
+        <div class="bc-res" id="bcResult">숫자 입력 → ③ 수량·메모 계산식 자동 완성!</div>
       </div>
 
       <label class="field-label" for="memoInput" id="lblMemo">메모 (선택)</label>
@@ -839,7 +856,7 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
   });
   $("nextNumBtn").addEventListener("click", () => {
     $("qrInput").value = nextQrNumber($("qrInput").value, $("zoneSelect").value);
-    pickedCode = ""; pickedName = ""; $("itemSearch").value = ""; $("barcodeInput").value = ""; $("qtyInput").value = ""; $("memoInput").value = "";
+    pickedCode = ""; pickedName = ""; $("itemSearch").value = ""; $("barcodeInput").value = ""; $("qtyInput").value = ""; $("memoInput").value = ""; resetBundleCalc();
     $("delBtn").classList.add("hidden"); updateSteps(); $("itemSearch").focus();
   });
 
@@ -867,11 +884,55 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
     }));
   });
 
-  $("calcToggle").addEventListener("click", () => $("calcBox").classList.toggle("show"));
-  $("cApply").addEventListener("click", () => {
-    $("qtyInput").value = (parseFloat($("cBox").value)||0)*(parseFloat($("cPer").value)||0)+(parseFloat($("cEa").value)||0);
-    $("calcBox").classList.remove("show");
+  function recalcBundle() {
+    const per = parseFloat($("bcPer").value) || 0;
+    const bVals = Array.from(document.querySelectorAll("#bcBundles .bc-b")).map(x => parseFloat(x.value) || 0).filter(v => v > 0);
+    const lVals = Array.from(document.querySelectorAll("#bcLooses .bc-l")).map(x => parseFloat(x.value) || 0).filter(v => v > 0);
+    const bSum = bVals.reduce((a, b) => a + b, 0);
+    const lSum = lVals.reduce((a, b) => a + b, 0);
+    const total = per * bSum + lSum;
+    const resEl = $("bcResult");
+    if (!bVals.length && !lVals.length) {
+      resEl.textContent = "숫자 입력 → ③ 수량·메모 계산식 자동 완성!";
+      return;
+    }
+    const parts = [];
+    if (per > 0 && bVals.length) parts.push(per + "*(" + bVals.join("+") + ")");
+    else if (bVals.length) parts.push("묶음(" + bVals.join("+") + ")");
+    if (lVals.length) parts.push(lVals.join("+"));
+    const formula = parts.join(" + ");
+    resEl.textContent = `${formula} = ${total.toLocaleString()}`;
+    if (total > 0) {
+      $("qtyInput").value = total;
+      $("memoInput").value = formula;
+    }
+  }
+  function bindBcInputs() {
+    document.querySelectorAll("#bundleCalcBox input").forEach(el => {
+      el.removeEventListener("input", recalcBundle);
+      el.addEventListener("input", recalcBundle);
+    });
+  }
+  function resetBundleCalc() {
+    if (!$("bcPer")) return;
+    $("bcPer").value = "";
+    document.querySelectorAll("#bcBundles .bc-b, #bcLooses .bc-l").forEach(x => { x.value = ""; });
+    $("bcResult").textContent = "숫자 입력 → ③ 수량·메모 계산식 자동 완성!";
+  }
+  bindBcInputs();
+  $("bcAddBundle").addEventListener("click", () => {
+    const n = document.querySelectorAll("#bcBundles .bc-b").length + 1;
+    const inp = document.createElement("input");
+    inp.className = "bc-in bc-b"; inp.type = "number"; inp.inputMode = "decimal"; inp.placeholder = "묶음" + n;
+    $("bcBundles").appendChild(inp); bindBcInputs(); inp.focus();
   });
+  $("bcAddLoose").addEventListener("click", () => {
+    const n = document.querySelectorAll("#bcLooses .bc-l").length + 1;
+    const inp = document.createElement("input");
+    inp.className = "bc-in bc-l"; inp.type = "number"; inp.inputMode = "decimal"; inp.placeholder = "낱개" + n;
+    $("bcLooses").appendChild(inp); bindBcInputs(); inp.focus();
+  });
+  $("bcResetBtn").addEventListener("click", resetBundleCalc);
 
   $("saveBtn").addEventListener("click", async () => {
     const qr_code = $("qrInput").value.trim().toUpperCase();
