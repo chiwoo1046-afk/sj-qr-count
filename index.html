@@ -160,7 +160,7 @@ video { width: 100%; max-height: 300px; object-fit: cover; display: block; }
   <header>
     <h1 id="appTitle">성진켐 QR 재고실사</h1>
     <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
-      <span id="verBadge" style="font-size:10.5px;font-weight:800;color:#64748B;background:#E2E8F0;padding:3px 7px;border-radius:999px;">v63</span>
+      <span id="verBadge" style="font-size:10.5px;font-weight:800;color:#64748B;background:#E2E8F0;padding:3px 7px;border-radius:999px;">v64</span>
       <span id="netBadge" style="font-size:11px;font-weight:800;color:#1B5E20;background:#E8F5E9;padding:4px 8px;border-radius:999px;">● 온라인</span>
       <button class="pill-btn" id="sheetBadge" type="button">시트 설정</button>
       <button class="pill-btn" id="langBtn" type="button">EN</button>
@@ -289,7 +289,7 @@ video { width: 100%; max-height: 300px; object-fit: cover; display: block; }
         <input type="checkbox" id="voiceToggle" checked style="width:18px;height:18px;accent-color:#1B5E20;">
         🔊 음성 안내 켜기 ("스캔 완료" · "저장되었습니다")
       </label>
-      <button type="button" id="testVoiceBtn" style="margin-top:8px;width:100%;min-height:40px;border:1.5px solid #1B5E20;background:#E8F5E9;color:#1B5E20;border-radius:10px;font:inherit;font-size:13.5px;font-weight:800;cursor:pointer;">🔊 소리 · 음성 테스트</button>
+      <button type="button" id="testVoiceBtn" style="margin-top:8px;width:100%;min-height:40px;border:1.5px solid #1B5E20;background:#E8F5E9;color:#1B5E20;border-radius:10px;font:inherit;font-size:13.5px;font-weight:800;cursor:pointer;">🔊 피클 목소리 테스트</button>
       <button class="btn-main" id="saveCfgBtn" type="button" style="margin-top:12px;">설정 저장</button>
       <p class="hint">이름과 작업 품목군은 이 폰에 자동 저장돼요.</p>
       <div class="status" id="cfgStatus"></div>
@@ -433,26 +433,53 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
     } catch (e) {}
   }
 
+  const VOICE_FILES = {
+    scan: "./audio/scan.mp3?v=64",
+    match: "./audio/match.mp3?v=64",
+    saved: "./audio/saved.mp3?v=64",
+    zonedone: "./audio/zonedone.mp3?v=64",
+    warn: "./audio/warn.mp3?v=64",
+  };
+  const VOICE_AUDIO = {};
+  Object.entries(VOICE_FILES).forEach(([k, src]) => {
+    try { const a = new Audio(src); a.preload = "auto"; VOICE_AUDIO[k] = a; } catch (e) {}
+  });
+  function pickVoiceKey(ko) {
+    const s = String(ko || "");
+    if (s.includes("스캔")) return "scan";
+    if (s.includes("인식")) return "match";
+    if (s.includes("구역 완료")) return "zonedone";
+    if (s.includes("저장")) return "saved";
+    if (s.includes("확인") || s.includes("다른 작업자") || s.includes("차이")) return "warn";
+    return "saved";
+  }
   function speakMsg(ko, en) {
     if (!isVoiceOn()) return;
     const isWarn = String(ko).includes("확인") || String(ko).includes("다른 작업자") || String(ko).includes("차이");
+    if (lang !== "en") {
+      const key = pickVoiceKey(ko);
+      const a = VOICE_AUDIO[key];
+      if (a) {
+        try {
+          a.currentTime = 0;
+          a.volume = 1;
+          const p = a.play();
+          if (p && typeof p.catch === "function") {
+            p.catch(() => playChime(isWarn ? "warn" : "ok"));
+          }
+          return;
+        } catch (e) {}
+      }
+    }
     playChime(isWarn ? "warn" : "ok");
     try {
       if (!("speechSynthesis" in window)) return;
       const text = lang === "en" ? (en || ko) : ko;
-      const targetLang = lang === "en" ? "en" : "ko";
       const u = new SpeechSynthesisUtterance(text);
       u.lang = lang === "en" ? "en-US" : "ko-KR";
-      u.volume = 1;
-      u.rate = 1.05;
-      u.pitch = 1.0;
-      const voices = window.speechSynthesis.getVoices() || [];
-      const match = voices.find(v => String(v.lang || "").toLowerCase().startsWith(targetLang));
-      if (match) u.voice = match;
+      u.volume = 1; u.rate = 1.05;
       window.speechSynthesis.cancel();
-      setTimeout(() => {
-        try { window.speechSynthesis.speak(u); } catch (e) {}
-      }, 40);
+      setTimeout(() => { try { window.speechSynthesis.speak(u); } catch (e) {} }, 40);
     } catch (e) {}
   }
   function updateNetBadge() {
