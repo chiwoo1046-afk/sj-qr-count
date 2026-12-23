@@ -491,141 +491,6 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
     return tessLoading;
   }
 
-  function resizeImageForOcr(file) {
-    return new Promise((resolve, reject) => {
-      const url = URL.createObjectURL(file);
-      const img = new Image();
-      img.onload = () => {
-        const maxDim = 1280;
-        let w = img.width, h = img.height;
-        if (Math.max(w, h) > maxDim) {
-          const sc = maxDim / Math.max(w, h);
-          w = Math.round(w * sc); h = Math.round(h * sc);
-        }
-        const cv = document.createElement("canvas");
-        cv.width = w; cv.height = h;
-        const ctx = cv.getContext("2d");
-        ctx.drawImage(img, 0, 0, w, h);
-        // Grayscale + contrast boost so orange/colored label text reads cleanly
-        try {
-          const imd = ctx.getImageData(0, 0, w, h);
-          const d = imd.data;
-          for (let i = 0; i < d.length; i += 4) {
-            // Weight red/green less so orange text darkens strongly against white!
-            const lum = 0.2 * d[i] + 0.55 * d[i+1] + 0.25 * d[i+2];
-            let v = (lum - 145) * 1.85 + 128;
-            if (v < 0) v = 0; if (v > 255) v = 255;
-            d[i] = d[i+1] = d[i+2] = v;
-          }
-          ctx.putImageData(imd, 0, 0);
-        } catch (err) {}
-        URL.revokeObjectURL(url);
-        resolve(cv);
-      };
-      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("이미지 읽기 실패")); };
-      img.src = url;
-    });
-  }
-
-  function rankItemsByOcrText(rawText, aiInfo) {
-    const info = aiInfo || {};
-    const txt = String(rawText || "").toLowerCase();
-    const cleaned = txt.replace(/[^0-9a-z가-힣.\s]/g, " ");
-    const STOP = new Set(["880","188","100","200","kg","ml","ea","박스","용기","라벨","파우치","원료","완제품","제품","상품","주식회사","안성시","공단로","판매원","제조원","사용","보관","주의","사항","방법","특징","성분명","내용량","총중량","위생용품","경기도","업소용","대용량","실속","실속형","정직한","표시","assacom","아사컴","tamsa","coupang","쿠팡"]);
-    const tokens = Array.from(new Set(cleaned.split(/\s+/).filter(t => {
-      if (t.length < 2 || STOP.has(t)) return false;
-      if (/^\d+$/.test(t)) return false;
-      return true;
-    })));
-    const brandTokens = String(info.brand || "").toLowerCase().replace(/[^0-9a-z가-힣\s]/g, " ").split(/\s+/).filter(t => t.length >= 2 && !/^[a-z]+$/.test(t));
-    const weightNorm = String(info.weight || "").toLowerCase().replace(/\s+/g, "").replace(/[a-z]+$/g, "");
-    const hasDetergent = /세제/.test(txt);
-    const hasRinse = /린스/.test(txt);
-    const zCatFilter = catFilterOn ? currentZoneCat() : "";
-    const zoneCat = currentZoneCat() || "";
-    const kindMap = { "라벨":"L", "박스":"B", "용기":"C", "파우치":"P", "원료":"M", "완제품":"F" };
-    const aiCat = kindMap[String(info.kind || "").trim()] || "";
-    const prefCat = cfg.workCat || aiCat || zoneCat;
-
-    const scored = [];
-    for (let k = 0; k < ITEMS.length; k++) {
-      const it = ITEMS[k];
-      const cat = it[2] || "";
-      if (zCatFilter && cat !== zCatFilter) continue;
-      const code = String(it[0] || "").toLowerCase();
-      const name = String(it[1] || "").toLowerCase();
-      const nameCompact = name.replace(/[^0-9a-z가-힣.]/g, "");
-      let sc = 0;
-
-      // Strong brand match (탐사, 식자재왕, 황제, 이츠미, 곰소...)
-      for (const bt of brandTokens) {
-        if (name.includes(bt) || code.includes(bt)) sc += 38;
-      }
-
-      // Token matching (with 2-char Korean stem so 식기 matches 식기세척기!)
-      for (const tk of tokens) {
-        if (name.includes(tk)) sc += Math.min(18, tk.length * 4);
-        else if (code.includes(tk)) sc += 10;
-        else if (tk.length >= 4 && name.includes(tk.slice(0, 2))) sc += 8;
-        else if (tk.length >= 4 && nameCompact.includes(tk)) sc += 12;
-      }
-
-      // Weight / volume match (18.75, 13, 12.5...)
-      if (weightNorm && nameCompact.includes(weightNorm)) sc += 18;
-
-      // 세제 vs 린스 disambiguation (never let 린스 beat 세제!)
-      if (hasDetergent && name.includes("세제")) sc += 14;
-      if (hasRinse && name.includes("린스")) sc += 14;
-      if (hasDetergent && !hasRinse && name.includes("린스")) sc -= 24;
-      if (hasRinse && !hasDetergent && name.includes("세제")) sc -= 24;
-
-      if (sc <= 0) continue;
-
-      // Soft boost for current zone category (e.g. A-L1 -> 라벨 goes right to #1!)
-      if (prefCat && cat === prefCat) sc += 16;
-      else if (aiCat && cat === aiCat) sc += 8;
-
-      scored.push([sc, it]);
-    }
-    scored.sort((a, b) => b[0] - a[0]);
-    return scored.slice(0, 12).map(x => x[1]);
-  }
-
-  function resizeImageForOcr(file) {
-    return new Promise((resolve, reject) => {
-      const url = URL.createObjectURL(file);
-      const img = new Image();
-      img.onload = () => {
-        const maxDim = 1280;
-        let w = img.width, h = img.height;
-        if (Math.max(w, h) > maxDim) {
-          const sc = maxDim / Math.max(w, h);
-          w = Math.round(w * sc); h = Math.round(h * sc);
-        }
-        const cv = document.createElement("canvas");
-        cv.width = w; cv.height = h;
-        const ctx = cv.getContext("2d");
-        ctx.drawImage(img, 0, 0, w, h);
-        // Grayscale + contrast boost so orange/colored label text reads cleanly
-        try {
-          const imd = ctx.getImageData(0, 0, w, h);
-          const d = imd.data;
-          for (let i = 0; i < d.length; i += 4) {
-            // Weight red/green less so orange text darkens strongly against white!
-            const lum = 0.2 * d[i] + 0.55 * d[i+1] + 0.25 * d[i+2];
-            let v = (lum - 145) * 1.85 + 128;
-            if (v < 0) v = 0; if (v > 255) v = 255;
-            d[i] = d[i+1] = d[i+2] = v;
-          }
-          ctx.putImageData(imd, 0, 0);
-        } catch (err) {}
-        URL.revokeObjectURL(url);
-        resolve(cv);
-      };
-      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("이미지 읽기 실패")); };
-      img.src = url;
-    });
-  }
 
   function imageFileToJpegBase64(file) {
     return new Promise((resolve, reject) => {
@@ -680,7 +545,7 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
         <div class="ab-code">${escapeHtml(item[0])}</div>
       </button>`;
     }).join("");
-    const moreHtml = matches.length > pair.length ? `<button type="button" class="ab-more" id="abMoreBtn">다른 후보 더 보기 (${matches.length}개)</button>` : "";
+    const moreHtml = matches.length > pair.length ? `<button type="button" class="ab-more" id="abMoreBtnList">다른 후보 더 보기 (${matches.length}개)</button>` : "";
     ac.innerHTML = `<div class="ab-wrap">${btnsHtml}</div>${moreHtml}`;
     ac.classList.add("show");
     ac.querySelectorAll(".ab-btn").forEach(b => b.addEventListener("click", () => {
@@ -690,7 +555,7 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
       $("itemSearch").value = `${pickedName} (${pickedCode})`;
       updateSteps(); $("qtyInput").focus();
     }));
-    const moreBtn = $("abMoreBtn");
+    const moreBtn = $("abMoreBtnList");
     if (moreBtn) {
       moreBtn.addEventListener("click", () => {
         showCandidateList(matches, ist, msg);
@@ -754,11 +619,11 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
               if (cfg.workCat) {
                 const wcMatches = matches.filter(m => m[2] === cfg.workCat);
                 const listToShow = wcMatches.length ? wcMatches : matches;
-                const moreHtml = listToShow.length > 1 ? `<button type="button" class="ab-more" id="abMoreBtn">다른 후보 더 보기 (${listToShow.length}개)</button>` : "";
+                const moreHtml = listToShow.length > 1 ? `<button type="button" class="ab-more" id="abMoreBtnTop">다른 후보 더 보기 (${listToShow.length}개)</button>` : "";
                 ac.innerHTML = moreHtml;
                 if (moreHtml) {
                   ac.classList.add("show");
-                  $("abMoreBtn").addEventListener("click", () => showCandidateList(listToShow, ist, `✓ [${topCat}] 후보 선택`));
+                  $("abMoreBtnTop").addEventListener("click", () => showCandidateList(listToShow, ist, `✓ [${topCat}] 후보 선택`));
                 } else {
                   ac.classList.remove("show");
                 }
@@ -833,10 +698,9 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
   $("sheetBadge").addEventListener("click", () => switchTab("export"));
   function switchTab(name) {
     stopCam();
-    document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
-    ["scan","find","export"].forEach(t => $("view-"+t).classList.toggle("hidden", t !== name));
-    if (name === "find") renderFind();
-    if (name === "export") { renderZoneGrid(); buildCsv(); }
+    const target = (name === "export") ? "export" : "scan";
+    document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b.dataset.tab === target));
+    ["scan","export"].forEach(t => { if ($("view-"+t)) $("view-"+t).classList.toggle("hidden", t !== target); });
   }
 
   $("saveCfgBtn").addEventListener("click", () => {
@@ -854,22 +718,11 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
     showStatus($("cfgStatus"), "✅ 저장되었습니다!", "ok"); showToast("✅ 저장되었습니다!");
   });
 
-  if ($("syncPullBtn")) $("syncPullBtn").addEventListener("click", async () => {
-    if (!cfg.sheetUrl) { switchTab("export"); return; }
-    try {
-      const r = await fetch(cfg.sheetUrl);
-      const j = await r.json();
-      if (j.ok && Array.isArray(j.records)) {
-        records = j.records; persist(); renderFind(); renderZoneGrid(); buildCsv();
-      }
-    } catch (e) { showStatus($("cfgStatus"), "시트 조회 실패: " + e.message, "err"); }
-  });
 
   $("langBtn").addEventListener("click", () => {
     lang = lang === "ko" ? "en" : "ko";
     $("langBtn").textContent = lang === "ko" ? "EN" : "한국어";
     $("liveScanBtn").textContent = lang === "ko" ? "실시간 스캔" : "Live Scan";
-    if ($("camShotBtn")) $("camShotBtn").textContent = lang === "ko" ? "카메라 촬영" : "Take Photo";
     $("saveBtn").textContent = lang === "ko" ? "③ 저장하고 다음으로" : "③ Save & Next";
   });
 
@@ -977,11 +830,11 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
 
   $("bcDelBundle").addEventListener("click", () => {
     const items = document.querySelectorAll("#bcBundles .bc-b");
-    if (items.length > 2) { items[items.length - 1].remove(); calcBundles(); }
+    if (items.length > 2) { items[items.length - 1].remove(); recalcBundle(); }
   });
   $("bcDelLoose").addEventListener("click", () => {
     const items = document.querySelectorAll("#bcLooses .bc-l");
-    if (items.length > 2) { items[items.length - 1].remove(); calcBundles(); }
+    if (items.length > 2) { items[items.length - 1].remove(); recalcBundle(); }
   });
   $("bcResetBtn").addEventListener("click", resetBundleCalc);
 
@@ -1010,7 +863,7 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
       $("qtyInput").value = r.qty;
       $("unitSelect").value = r.unit || "EA";
       $("memoInput").value = r.memo || "";
-      if (typeof applyPackUnit === "function") applyPackUnit(r.item_code);
+      if (typeof applyPackForItem === "function") applyPackForItem(r.item_code);
       $("delBtn").classList.remove("hidden");
       showStatus($("saveStatus"), `수정 모드: ${r.qr_code} · ${r.item_name} (수량 고친 뒤 저장 누르면 덮어쓰기!)`, "ok");
       updateSteps();
@@ -1022,11 +875,60 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
     }));
     box.classList.remove("hidden");
   }
+
+  const PENDING_KEY = "sj_qr_pending_v1";
+  let pendingQueue = [];
+  try { pendingQueue = JSON.parse(localStorage.getItem(PENDING_KEY) || "[]"); } catch (e) { pendingQueue = []; }
+  function savePending() {
+    try { localStorage.setItem(PENDING_KEY, JSON.stringify(pendingQueue)); } catch (e) {}
+    const sb = $("sheetBadge");
+    if (sb) {
+      if (pendingQueue.length) sb.textContent = `대기 ${pendingQueue.length}건`;
+      else sb.textContent = cfg.sheetUrl ? "시트 연결됨" : "시트 설정";
+    }
+  }
+  async function postToSheet(payload) {
+    if (!cfg.sheetUrl) return "nosheet";
+    try {
+      await fetch(cfg.sheetUrl, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(payload) });
+      return "sent";
+    } catch (e) {
+      pendingQueue.push({ payload, queued_at: Date.now() });
+      savePending();
+      return "queued";
+    }
+  }
+  let flushingPending = false;
+  async function flushPending() {
+    if (flushingPending || !cfg.sheetUrl || !pendingQueue.length) return;
+    flushingPending = true;
+    try {
+      const remain = [];
+      for (const item of pendingQueue) {
+        try {
+          await fetch(cfg.sheetUrl, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(item.payload) });
+        } catch (e) {
+          remain.push(item);
+        }
+      }
+      const sentCnt = pendingQueue.length - remain.length;
+      pendingQueue = remain;
+      savePending();
+      if (sentCnt > 0) showToast(`📡 대기 중이던 ${sentCnt}건 자동 전송 완료!`);
+    } finally {
+      flushingPending = false;
+    }
+  }
+  window.addEventListener("online", flushPending);
+  setInterval(flushPending, 30000);
+
   function deleteRecord(qr_code, item_code, item_name) {
     records = records.filter(r => !(r.qr_code === qr_code && r.item_code === item_code));
     persist();
     if (cfg.sheetUrl) {
-      fetch(cfg.sheetUrl, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ action: "delete", qr_code, item_code }) }).catch(()=>{});
+      postToSheet({ action: "delete", qr_code, item_code }).then(st => {
+        if (st === "queued") showToast(`📡 오프라인 임시 보관(삭제 대기): ${qr_code}`);
+      });
     }
     if (pickedCode === item_code) {
       pickedCode = ""; pickedName = ""; $("itemSearch").value = ""; $("barcodeInput").value = ""; $("qtyInput").value = ""; $("memoInput").value = "";
@@ -1082,10 +984,17 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
       $("undoLastBtn").classList.remove("hidden");
       persist();
       if (cfg.sheetUrl) {
-        fetch(cfg.sheetUrl, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(rec) }).catch(()=>{});
         const label = mode === "upsert" && existing ? "수정" : "저장";
-        showStatus($("saveStatus"), `✓ ${label} + 시트 전송: ${qr_code} · ${item_name} ${qty}`, "ok");
-        showToast(`✅ ${label}되었습니다! ${qr_code} · ${item_name} (${qty.toLocaleString()} ${unit})`);
+        showStatus($("saveStatus"), `✓ ${label} 처리 중...`, "ok");
+        postToSheet(rec).then(st => {
+          if (st === "queued") {
+            showStatus($("saveStatus"), `📡 오프라인 임시 보관 (${pendingQueue.length}건 대기): 연결되면 자동 전송`, "err");
+            showToast(`📡 오프라인 임시 보관! 연결되면 자동 전송돼요 (${qr_code})`);
+          } else {
+            showStatus($("saveStatus"), `✓ ${label} + 시트 전송: ${qr_code} · ${item_name} ${qty}`, "ok");
+            showToast(`✅ ${label}되었습니다! ${qr_code} · ${item_name} (${qty.toLocaleString()} ${unit})`);
+          }
+        });
       } else {
         showStatus($("saveStatus"), `✓ 기기 저장됨: ${qr_code} · ${item_name} ${qty}`, "ok");
         showToast(`✅ 저장되었습니다! ${qr_code} · ${item_name} (${qty.toLocaleString()} ${unit})`);
@@ -1126,74 +1035,6 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
     finalizeSave("append");
   });
 
-  if ($("findInput")) $("findInput").addEventListener("input", renderFind);
-  function renderFind() { if (!$("findResults")) return;
-    if ($("statStickers")) $("statStickers").textContent = records.length;
-    if ($("statItems")) $("statItems").textContent = new Set(records.map(r => r.item_code || r.item_name)).size;
-    if ($("statZones")) $("statZones").textContent = new Set(records.map(r => r.zone)).size;
-    const q = $("findInput").value.trim().toLowerCase();
-    const filtered = q ? records.filter(r =>
-      (r.qr_code||"").toLowerCase().includes(q) || (r.zone||"").toLowerCase().includes(q) ||
-      (r.item_code||"").toLowerCase().includes(q) || (r.item_name||"").toLowerCase().includes(q)
-    ) : records;
-    const box = $("findResults");
-    if (!filtered.length) { box.innerHTML = `<p class="hint" style="text-align:center;">아직 저장된 실사 기록이 없어요.</p>`; return; }
-    let totalHtml = "";
-    if (q) {
-      const sum = filtered.reduce((acc, r) => acc + (Number(r.qty) || 0), 0);
-      totalHtml = `<div style="padding-bottom:10px;display:flex;justify-content:space-between;">
-        <span class="hint">${filtered.length}개 스티커 합계</span><strong style="font-size:20px;">${sum.toLocaleString()}</strong></div>`;
-    }
-    const sorted = filtered.slice().sort(compareQr);
-    const groups = new Map();
-    sorted.forEach(r => {
-      const zk = r.zone || parseQrParts(r.qr_code).zone || "기타";
-      if (!groups.has(zk)) groups.set(zk, []);
-      groups.get(zk).push(r);
-    });
-    const zoneKeys = Array.from(groups.keys()).sort((a, b) => a.localeCompare(b));
-    box.innerHTML = totalHtml + zoneKeys.map(zk => {
-      const rows = groups.get(zk);
-      const z = ZONE_MAP[zk];
-      const col = (z && CAT[z[3]]) ? CAT[z[3]].hex : "#6B7280";
-      const locTxt = z ? `${z[1]} · ${z[2] || (CAT[z[3]] ? CAT[z[3]].ko : "")}` : "";
-      const zSum = rows.reduce((acc, r) => acc + (Number(r.qty) || 0), 0);
-      const head = `<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;margin:10px 0 4px;border-radius:12px;background:var(--fill);">
-        <div><span class="zone-pill" style="background:${col};">${escapeHtml(zk)}</span> <span class="ac-meta" style="margin-left:6px;font-weight:600;color:var(--text);">${escapeHtml(locTxt)}</span></div>
-        <div class="ac-meta" style="font-weight:700;">${rows.length}건 · 합계 ${zSum.toLocaleString()}</div>
-      </div>`;
-      const itemsHtml = rows.map(r => {
-        const p = parseQrParts(r.qr_code);
-        const seqLabel = p.num < 999999 ? `#${String(p.num).padStart(3,"0")}` : r.qr_code;
-        return `<div class="list-row" style="padding-left:10px;">
-          <div>
-            <div><strong style="font-size:13.5px;margin-right:6px;">${escapeHtml(seqLabel)}</strong><span class="ac-meta">${escapeHtml(r.qr_code)}${r.worker ? " · " + escapeHtml(r.worker) : ""}</span></div>
-            <div class="ac-title" style="margin-top:2px;">${escapeHtml(r.item_name||"-")}</div>
-            <div class="ac-meta">${escapeHtml(r.item_code||"")}${r.barcode ? " · 바코드 " + escapeHtml(r.barcode) : ""}${r.memo ? " · " + escapeHtml(r.memo) : ""}</div>
-          </div>
-          <div class="list-qty" style="${Number(r.qty)===0?'color:var(--err);':''}">${Number(r.qty).toLocaleString()}<div class="ac-meta">${escapeHtml(r.unit||"")}</div></div>
-        </div>`;
-      }).join("");
-      return head + itemsHtml;
-    }).join("");
-  }
-
-  function renderZoneGrid() { if (!$("zoneGrid")) return;
-    const counts = Object.create(null); records.forEach(r => { counts[r.zone] = (counts[r.zone]||0)+1; });
-    $("zoneGrid").innerHTML = ZONES.map(([code, bldg, desc, cat]) => `<button type="button" class="zone-chip" data-zone="${code}">
-      <div style="display:flex;justify-content:space-between;font-weight:700;font-size:13px;">
-        <span><span class="dot" style="background:${CAT[cat].hex};"></span>${code}</span><span>${counts[code]||0}</span>
-      </div><div class="ac-meta">${bldg} · ${CAT[cat].ko}</div></button>`).join("");
-    $("zoneGrid").querySelectorAll(".zone-chip").forEach(btn => btn.addEventListener("click", () => {
-      if ($("findInput")) $("findInput").value = btn.dataset.zone; switchTab("find");
-    }));
-  }
-  function buildCsv() { if (!$("exportCsv")) return;
-    const lines = [["QR번호","구역코드","품목코드","품목명","수량","단위","메모","작업자","바코드","수정시각"].join(",")];
-    records.slice().sort(compareQr).forEach(r => lines.push([r.qr_code,r.zone,r.item_code,r.item_name,r.qty,r.unit,r.memo,r.worker,r.barcode||"",r.updated_at]
-      .map(v => `"${String(v??"").replace(/"/g,'""')}"`).join(",")));
-    $("exportCsv").href = URL.createObjectURL(new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" }));
-  }
 
   $("undoLastBtn").addEventListener("click", () => {
     if (!lastSavedRec) return;
@@ -1245,12 +1086,15 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
     updateCatFilterBtn();
     $("itemSearch").dispatchEvent(new Event("input"));
   });
-  updateZoneLocBox(); updateSteps(); buildCsv();
+  updateZoneLocBox(); updateSteps(); savePending();
   if (cfg.sheetUrl) {
-    fetch(cfg.sheetUrl).then(r => r.json()).then(j => {
-      if (j.ok && Array.isArray(j.records) && j.records.length) {
-        records = j.records; persist(); renderFind(); renderZoneGrid(); buildCsv();
-      }
+    flushPending().then(() => {
+      if (pendingQueue.length) return;
+      return fetch(cfg.sheetUrl + "?t=" + Date.now()).then(r => r.json()).then(j => {
+        if (j && j.ok && Array.isArray(j.records) && !pendingQueue.length) {
+          records = j.records; persist(); renderSavedAtQr();
+        }
+      });
     }).catch(() => {});
   }
 })();
