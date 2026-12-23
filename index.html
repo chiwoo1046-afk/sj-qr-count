@@ -475,20 +475,21 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
 
   $("itemCamInput").addEventListener("change", async e => {
     const file = e.target.files[0]; if (!file) return;
-    // Step 1: Try fast BarcodeDetector first (0.1s)
+    // Step 1: Silently collect barcode in background (do NOT stop text search!)
+    let collectedBarcode = "";
     if ("BarcodeDetector" in window) {
       try {
         const bmp = await createImageBitmap(file);
-        const det = new BarcodeDetector({ formats: ["ean_13","ean_8","code_128","code_39","qr_code"] });
+        const det = new BarcodeDetector({ formats: ["ean_13","ean_8","code_128","code_39"] });
         const codes = await det.detect(bmp);
-        if (codes && codes.length) {
-          handleDecoded(codes[0].rawValue, "item");
-          return;
+        if (codes && codes.length && !/^https?:\/\//i.test(codes[0].rawValue)) {
+          collectedBarcode = codes[0].rawValue.trim();
+          $("barcodeInput").value = collectedBarcode;
         }
       } catch (err) {}
     }
-    // Step 2: No barcode found -> run free on-device Korean+English OCR!
-    showStatus($("scanStatus"), "바코드 없음 → 라벨 글자 읽는 중... (첫 1회는 3~5초 걸려요)", "");
+    // Step 2: ALWAYS run Korean+English OCR first to match item by printed text!
+    showStatus($("scanStatus"), (collectedBarcode ? `✓ 바코드(${collectedBarcode}) 수집됨 · ` : "") + "라벨 글자 읽는 중... (첫 1회는 3~5초)", "");
     try {
       const cv = await resizeImageForOcr(file);
       const Tess = await loadTesseract();
@@ -500,7 +501,7 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
       }
       // Also check if OCR caught a 13-digit EAN barcode number!
       const ean = rawText.replace(/[^0-9]/g, "").match(/880\d{10}/);
-      if (ean) $("barcodeInput").value = ean[0];
+      if (ean && !$("barcodeInput").value.trim()) $("barcodeInput").value = ean[0];
       const matches = rankItemsByOcrText(rawText);
       if (matches.length) {
         ac.innerHTML = matches.map(it => `<button type="button" class="ac-item" data-code="${escapeHtml(it[0])}" data-name="${escapeHtml(it[1])}">
