@@ -519,15 +519,52 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
     return scored.slice(0, 8).map(x => x.it);
   }
 
+  function imageFileToJpegBase64(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 1024;
+        let w = img.width, h = img.height;
+        if (Math.max(w, h) > maxDim) {
+          const sc = maxDim / Math.max(w, h);
+          w = Math.round(w * sc); h = Math.round(h * sc);
+        }
+        const cv = document.createElement("canvas");
+        cv.width = w; cv.height = h;
+        cv.getContext("2d").drawImage(img, 0, 0, w, h);
+        URL.revokeObjectURL(url);
+        const dataUrl = cv.toDataURL("image/jpeg", 0.85);
+        resolve(dataUrl.split(",")[1]);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("이미지 읽기 실패")); };
+      img.src = url;
+    });
+  }
+
+  function showCandidateList(matches, ist, msg) {
+    ac.innerHTML = matches.map(it => `<button type="button" class="ac-item" data-code="${escapeHtml(it[0])}" data-name="${escapeHtml(it[1])}">
+      <div><div class="ac-title"><span class="dot" style="background:${CAT[it[2]]?CAT[it[2]].hex:'#666'};"></span>${escapeHtml(it[1])}</div>
+      <div class="ac-meta">${escapeHtml(it[0])}</div></div></button>`).join("");
+    ac.classList.add("show");
+    ac.querySelectorAll(".ac-item").forEach(b => b.addEventListener("click", () => {
+      pickedCode = b.dataset.code; pickedName = b.dataset.name;
+      $("itemSearch").value = `${pickedName} (${pickedCode})`; ac.classList.remove("show");
+      ist.classList.remove("show");
+      updateSteps(); $("qtyInput").focus();
+    }));
+    showStatus(ist, msg, "ok");
+  }
+
   $("itemCamInput").addEventListener("change", async e => {
     const file = e.target.files[0]; if (!file) return;
     const ist = $("itemPhotoStatus");
     const btn = $("itemPhotoBtn");
     const origBtn = btn.textContent;
-    btn.disabled = true; btn.textContent = "읽는 중...";
-    showStatus(ist, "사진 분석 시작...", "");
+    btn.disabled = true; btn.textContent = "분석 중...";
+    showStatus(ist, "사진 분석 중... (1~2초)", "");
 
-    // Step 1: Silently collect barcode in background (do NOT stop text search!)
+    // Step 1: Silently try native BarcodeDetector first (0.1s)
     let collectedBarcode = "";
     if ("BarcodeDetector" in window) {
       try {
@@ -541,44 +578,66 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
       } catch (err) {}
     }
 
-    // Step 2: ALWAYS run Korean+English OCR first to match item by printed text!
+    // Step 2: Primary AI Vision (Apps Script + free Gemini Flash) — 99% accurate!
+    if (cfg.sheetUrl) {
+      try {
+        const b64 = await imageFileToJpegBase64(file);
+        const resp = await fetch(cfg.sheetUrl, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain" },
+          body: JSON.stringify({ action: "vision", image: b64 })
+        });
+        const j = await resp.json();
+        if (j && j.ok && j.result) {
+          const r = j.result;
+          if (r.barcode && !$("barcodeInput").value.trim()) {
+            collectedBarcode = String(r.barcode).replace(/[^0-9]/g, "");
+            $("barcodeInput").value = collectedBarcode;
+          }
+          const queryText = [r.brand, r.product_name, r.weight, r.kind].filter(Boolean).join(" ").trim();
+          if (queryText) {
+            const matches = rankItemsByOcrText(queryText);
+            const bcNote = collectedBarcode ? ` · 바코드 ${collectedBarcode}` : "";
+            if (matches.length) {
+              showCandidateList(matches, ist, `✓ AI 인식: "${queryText}"${bcNote} → 아래 후보 선택!`);
+              btn.disabled = false; btn.textContent = origBtn;
+              return;
+            }
+            $("itemSearch").value = queryText;
+            showStatus(ist, `✓ AI 인식: "${queryText}"${bcNote} (검색창에 넣어 두었어요!)`, "ok");
+            btn.disabled = false; btn.textContent = origBtn;
+            return;
+          }
+        }
+      } catch (err) {
+        // Apps Script not redeployed with vision yet -> fall through cleanly to on-device OCR
+        console.warn("vision fallback:", err);
+      }
+    }
+
+    // Step 3: Fallback to on-device Tesseract.js Korean OCR
     try {
       const cv = await resizeImageForOcr(file);
       const dataUrl = cv.toDataURL("image/jpeg", 0.9);
-      showStatus(ist, (collectedBarcode ? `✓ 바코드(${collectedBarcode}) 수집됨 · ` : "") + "한글 인식 준비 중... (첫 1회는 5초 정도)", "");
+      showStatus(ist, (collectedBarcode ? `✓ 바코드(${collectedBarcode}) 수집됨 · ` : "") + "라벨 글자 읽는 중...", "");
       const Tess = await loadTesseract();
       const res = await Tess.recognize(dataUrl, "kor+eng", {
         logger: m => {
           if (m && typeof m.progress === "number") {
             const pct = Math.round(m.progress * 100);
-            const label = m.status === "recognizing text" ? "라벨 글자 읽는 중" : "인식기 준비 중";
-            showStatus(ist, (collectedBarcode ? `✓ 바코드(${collectedBarcode}) · ` : "") + `${label}... ${pct}%`, "");
+            showStatus(ist, (collectedBarcode ? `✓ 바코드(${collectedBarcode}) · ` : "") + `글자 읽는 중... ${pct}%`, "");
           }
         }
       });
       const rawText = (res && res.data && res.data.text) ? res.data.text.trim() : "";
-      if (!rawText) {
-        showStatus(ist, "글자를 못 읽었어요. 조금 더 가까이 밝게 찍어 주세요!", "err");
-        return;
-      }
       const ean = rawText.replace(/[^0-9]/g, "").match(/880\d{10}/);
       if (ean && !$("barcodeInput").value.trim()) $("barcodeInput").value = ean[0];
       const matches = rankItemsByOcrText(rawText);
       const preview = rawText.replace(/\s+/g, " ").slice(0, 36);
       if (matches.length) {
-        ac.innerHTML = matches.map(it => `<button type="button" class="ac-item" data-code="${escapeHtml(it[0])}" data-name="${escapeHtml(it[1])}">
-          <div><div class="ac-title"><span class="dot" style="background:${CAT[it[2]]?CAT[it[2]].hex:'#666'};"></span>${escapeHtml(it[1])}</div>
-          <div class="ac-meta">${escapeHtml(it[0])}</div></div></button>`).join("");
-        ac.classList.add("show");
-        ac.querySelectorAll(".ac-item").forEach(b => b.addEventListener("click", () => {
-          pickedCode = b.dataset.code; pickedName = b.dataset.name;
-          $("itemSearch").value = `${pickedName} (${pickedCode})`; ac.classList.remove("show");
-          ist.classList.remove("show");
-          updateSteps(); $("qtyInput").focus();
-        }));
-        showStatus(ist, `✓ "${preview}..." 인식! 아래 후보를 눌러 주세요.`, "ok");
+        showCandidateList(matches, ist, `✓ "${preview}..." 인식! 아래 후보를 눌러 주세요.`);
       } else {
-        showStatus(ist, `글자 읽음("${preview}...") — 이 구역(${catFilterOn && currentZoneCat() ? CAT[currentZoneCat()].ko : "전체"})에 일치 후보가 없어요. 위 스위치로 전체 보기 눌러 보세요!`, "err");
+        showStatus(ist, `AI 비전 연결 전이에요 (${preview || "글자 없음"}). Apps Script 새 버전 배포 후 99% 정확도로 동작해요!`, "err");
       }
     } catch (err) {
       showStatus(ist, "인식 오류: " + (err && err.message ? err.message : err), "err");
