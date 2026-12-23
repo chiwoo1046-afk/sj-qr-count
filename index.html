@@ -589,7 +589,7 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
         });
         const j = await resp.json();
         if (j && j.ok && j.result) {
-          const r = j.result;
+          const r = Array.isArray(j.result) ? (j.result[0] || {}) : j.result;
           if (r.barcode && !$("barcodeInput").value.trim()) {
             collectedBarcode = String(r.barcode).replace(/[^0-9]/g, "");
             $("barcodeInput").value = collectedBarcode;
