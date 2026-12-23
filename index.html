@@ -160,7 +160,7 @@ video { width: 100%; max-height: 300px; object-fit: cover; display: block; }
   <header>
     <h1 id="appTitle">성진켐 QR 재고실사</h1>
     <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
-      <span id="verBadge" style="font-size:10.5px;font-weight:800;color:#64748B;background:#E2E8F0;padding:3px 7px;border-radius:999px;">v71</span>
+      <span id="verBadge" style="font-size:10.5px;font-weight:800;color:#64748B;background:#E2E8F0;padding:3px 7px;border-radius:999px;">v72</span>
       <span id="netBadge" style="font-size:11px;font-weight:800;color:#1B5E20;background:#E8F5E9;padding:4px 8px;border-radius:999px;">● 온라인</span>
       <button class="pill-btn" id="sheetBadge" type="button">시트 설정</button>
       <select class="pill-btn" id="langSelect" aria-label="Language" style="padding:3px 6px;font-size:11px;cursor:pointer;outline:none;"><option value="ko">🇰🇷 한국어</option><option value="th">🇹🇭 ไทย</option><option value="vi">🇻🇳 Tiếng Việt</option><option value="uz">🇺🇿 Oʻzbek</option><option value="km">🇰🇭 ខ្មែរ</option></select>
@@ -399,11 +399,11 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
   }
   let _audioCtx = null;
   const VOICE_FILES = {
-    scan: "./audio/scan.mp3?v=71",
-    match: "./audio/match.mp3?v=71",
-    saved: "./audio/saved.mp3?v=71",
-    zonedone: "./audio/zonedone.mp3?v=71",
-    warn: "./audio/warn.mp3?v=71",
+    scan: "./audio/scan.mp3?v=72",
+    match: "./audio/match.mp3?v=72",
+    saved: "./audio/saved.mp3?v=72",
+    zonedone: "./audio/zonedone.mp3?v=72",
+    warn: "./audio/warn.mp3?v=72",
   };
   const VOICE_BUFFERS = {};
   let _buffersLoading = false;
@@ -1823,11 +1823,14 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
         worker: cfg.worker,
         barcode: "",
       };
-      records.push(rec); saveLocal(); renderSavedAtQr();
-      pushToSheet(rec, "append");
+      records.push(rec); persist(); renderSavedAtQr();
+      postToSheet({ ...rec, action: "append" }).then(st => {
+        if (st === "queued") showToast(`📡 오프라인 임시 보관: ${z} 구역 완료`);
+        updateNetBadge();
+      });
       speakMsg("구역 완료", "Zone complete");
-      showToast(`✅ ${z} 구역 완료 표시됨!`, `${cfg.worker}님 기록`);
-  updateNetBadge();
+      showToast(`✅ ${z} 구역 완료 표시됨! (${cfg.worker}님 기록)`);
+      updateNetBadge();
     });
   }
   updateNetBadge();
