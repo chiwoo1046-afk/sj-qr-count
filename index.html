@@ -1016,7 +1016,7 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
   document.querySelectorAll("#workCatGrid .wc-chip").forEach(btn => {
     btn.addEventListener("click", () => {
       cfg.workCat = btn.dataset.wc;
-      saveCfg();
+      try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch (e) {}
       renderWorkCatUI();
     });
   });
