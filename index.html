@@ -764,8 +764,7 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
       </button>`;
     }).join("");
     const moreHtml = matches.length > pair.length ? `<button type="button" class="ab-more" id="abMoreBtnList">다른 후보 더 보기 (${matches.length}개)</button>` : "";
-    const unregHtml = makeUnregBtnHtml(lastAiQueryText);
-    ac.innerHTML = `<div class="ab-wrap">${btnsHtml}</div>${moreHtml}${unregHtml}`;
+    ac.innerHTML = `<div class="ab-wrap">${btnsHtml}</div>${moreHtml}`;
     ac.classList.add("show");
     ac.querySelectorAll(".ab-btn").forEach(b => b.addEventListener("click", () => {
       ac.querySelectorAll(".ab-btn").forEach(x => x.classList.remove("active"));
@@ -780,7 +779,6 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
         showCandidateList(matches, ist, msg);
       });
     }
-    bindUnregBtn(ac);
     showStatus(ist, msg, "ok");
   }
 
@@ -850,16 +848,10 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
               if (cfg.workCat) {
                 const wcMatches = matches.filter(m => m[2] === cfg.workCat);
                 const listToShow = wcMatches.length ? wcMatches : matches;
-                const moreHtml = listToShow.length > 1 ? `<button type="button" class="ab-more" id="abMoreBtnTop">다른 후보 더 보기 (${listToShow.length}개)</button>` : "";
-                const unregHtml = makeUnregBtnHtml(lastAiQueryText);
-                ac.innerHTML = moreHtml + unregHtml;
-                if (moreHtml || unregHtml) {
-                  ac.classList.add("show");
-                  if (moreHtml) $("abMoreBtnTop").addEventListener("click", () => showCandidateList(listToShow, ist, `✓ [${topCat}] 후보 선택`));
-                  bindUnregBtn(ac);
-                } else {
-                  ac.classList.remove("show");
-                }
+                const moreLabel = listToShow.length > 1 ? `다른 후보 더 보기 (${listToShow.length}개)` : `다른 후보 · 리스트에 없음`;
+                ac.innerHTML = `<button type="button" class="ab-more" id="abMoreBtnTop">${moreLabel}</button>`;
+                ac.classList.add("show");
+                $("abMoreBtnTop").addEventListener("click", () => showCandidateList(listToShow, ist, `✓ [${topCat}] 후보 선택`));
                 showStatus(ist, `✓ 자동 선택: [${topCat}] ${pickedName} (${pickedCode})${bcNote}`, "ok");
               } else {
                 renderTwoBigChoices(
