@@ -759,10 +759,24 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
               const topCat = CAT[top[2]] ? CAT[top[2]].ko : "";
               $("itemSearch").value = `${pickedName} (${pickedCode})`;
               updateSteps();
-              renderTwoBigChoices(
-                matches, topL, topF, top, ist,
-                `✓ 자동 선택: [${topCat}] ${pickedName}${bcNote} — 아래 큰 버튼으로 라벨/완제품 전환!`
-              );
+              if (cfg.workCat) {
+                const wcMatches = matches.filter(m => m[2] === cfg.workCat);
+                const listToShow = wcMatches.length ? wcMatches : matches;
+                const moreHtml = listToShow.length > 1 ? `<button type="button" class="ab-more" id="abMoreBtn">다른 후보 더 보기 (${listToShow.length}개)</button>` : "";
+                ac.innerHTML = moreHtml;
+                if (moreHtml) {
+                  ac.classList.add("show");
+                  $("abMoreBtn").addEventListener("click", () => showCandidateList(listToShow, ist, `✓ [${topCat}] 후보 선택`));
+                } else {
+                  ac.classList.remove("show");
+                }
+                showStatus(ist, `✓ 자동 선택: [${topCat}] ${pickedName} (${pickedCode})${bcNote}`, "ok");
+              } else {
+                renderTwoBigChoices(
+                  matches, topL, topF, top, ist,
+                  `✓ 자동 선택: [${topCat}] ${pickedName}${bcNote} — 아래 큰 버튼으로 라벨/완제품 전환!`
+                );
+              }
               $("qtyInput").focus();
               btn.disabled = false; btn.textContent = origBtn;
               return;
