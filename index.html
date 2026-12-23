@@ -539,9 +539,17 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
       return true;
     })));
     const brandTokens = String(info.brand || "").toLowerCase().replace(/[^0-9a-z가-힣\s]/g, " ").split(/\s+/).filter(t => t.length >= 2 && !/^[a-z]+$/.test(t));
-    const weightNorm = String(info.weight || "").toLowerCase().replace(/\s+/g, "").replace(/[a-z]+$/g, "");
+
+    // Extract clean primary weight number + unit (handles "12 kg (10.6 L)", "18.75L", "13kg")
+    const weightSrc = String(info.weight || "") + " " + txt;
+    const wm = weightSrc.match(/(\d+(?:\.\d+)?)\s*(kg|g|ml|l|리터)/i);
+    const wNum = wm ? wm[1] : "";
+    const wUnitRaw = wm ? wm[2].toLowerCase() : "";
+    const wUnit = wUnitRaw === "리터" ? "l" : wUnitRaw;
+
     const hasDetergent = /세제/.test(txt);
     const hasRinse = /린스/.test(txt);
+    const hasBleach = /락스|표백/.test(txt);
     const zCatFilter = catFilterOn ? currentZoneCat() : "";
     const zoneCat = currentZoneCat() || "";
     const kindMap = { "라벨":"L", "박스":"B", "용기":"C", "파우치":"P", "원료":"M", "완제품":"F" };
@@ -558,38 +566,62 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
       const nameCompact = name.replace(/[^0-9a-z가-힣.]/g, "");
       let sc = 0;
 
+      // Exact barcode-as-item-code match
+      const bc = String(info.barcode || "").trim();
+      if (bc && code === bc.toLowerCase()) sc += 120;
+
       // Strong brand match (탐사, 식자재왕, 황제, 이츠미, 곰소...)
       for (const bt of brandTokens) {
-        if (name.includes(bt) || code.includes(bt)) sc += 38;
+        if (name.includes(bt) || code.includes(bt)) sc += 45;
       }
 
       // Token matching (with 2-char Korean stem so 식기 matches 식기세척기!)
       for (const tk of tokens) {
-        if (name.includes(tk)) sc += Math.min(18, tk.length * 4);
-        else if (code.includes(tk)) sc += 10;
+        if (name.includes(tk)) sc += Math.min(20, tk.length * 5);
+        else if (code.includes(tk)) sc += 12;
         else if (tk.length >= 4 && name.includes(tk.slice(0, 2))) sc += 8;
         else if (tk.length >= 4 && nameCompact.includes(tk)) sc += 12;
       }
 
-      // Weight / volume match (18.75, 13, 12.5...)
-      if (weightNorm && nameCompact.includes(weightNorm)) sc += 18;
+      // Strict weight/volume matching: reward exact "12kg" match, penalize wrong sizes like "1kg"!
+      if (wNum) {
+        const iw = name.match(/(\d+(?:\.\d+)?)\s*(kg|g|ml|l|리터)/i);
+        const exactPair = wUnit ? new RegExp("(^|[^0-9.])" + wNum.replace(".", "\\.") + "\\s*" + (wUnit === "l" ? "(l|리터)" : wUnit) + "(?![a-z])", "i") : null;
+        if (exactPair && exactPair.test(name)) {
+          sc += 36;
+        } else if (new RegExp("(^|[^0-9.])" + wNum.replace(".", "\\.") + "(?![0-9.])").test(nameCompact)) {
+          sc += 20;
+        } else if (iw) {
+          // Item explicitly has a different weight/volume (e.g. 1kg vs 12kg)
+          const itemNum = parseFloat(iw[1]), wantNum = parseFloat(wNum);
+          if (!Number.isNaN(itemNum) && !Number.isNaN(wantNum) && Math.abs(itemNum - wantNum) >= 0.5) {
+            sc -= 22;
+          }
+        }
+      }
 
-      // 세제 vs 린스 disambiguation (never let 린스 beat 세제!)
+      // 세제 vs 린스 disambiguation
       if (hasDetergent && name.includes("세제")) sc += 14;
       if (hasRinse && name.includes("린스")) sc += 14;
       if (hasDetergent && !hasRinse && name.includes("린스")) sc -= 24;
       if (hasRinse && !hasDetergent && name.includes("세제")) sc -= 24;
 
+      // Reject scented/specialty bleach mismatch when photo just says "락스"
+      if (hasBleach && !/향|라벤더|레몬|소나무/.test(txt) && /향락스|라벤더|레몬|소나무/.test(name)) {
+        sc -= 12;
+      }
+
       if (sc <= 0) continue;
 
-      // Soft boost for current zone category (e.g. A-L1 -> 라벨 goes right to #1!)
+      // Soft boost for preferred category
       if (prefCat && cat === prefCat) sc += 16;
       else if (aiCat && cat === aiCat) sc += 8;
 
-      scored.push([sc, it]);
+      // Prefer shorter base names on tie (e.g. "곰소락스 12kg" over longer unrelated variants)
+      scored.push([sc, -name.length, it]);
     }
-    scored.sort((a, b) => b[0] - a[0]);
-    return scored.slice(0, 12).map(x => x[1]);
+    scored.sort((a, b) => (b[0] - a[0]) || (b[1] - a[1]));
+    return scored.slice(0, 12).map(x => x[2]);
   }
 
   function imageFileToJpegBase64(file) {
