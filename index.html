@@ -281,7 +281,7 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
   const urlParams = new URLSearchParams(location.search);
   if (urlParams.get("sheet")) { cfg.sheetUrl = urlParams.get("sheet"); localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); }
 
-  let lang = "ko", pickedCode = "", pickedName = "", camStream = null, scanTimer = null, catFilterOn = true, lastSavedRec = null;
+  let lang = "ko", pickedCode = "", pickedName = "", camStream = null, scanTimer = null, catFilterOn = false, lastSavedRec = null;
   const $ = id => document.getElementById(id);
 
   $("workerInput").value = cfg.worker || "";
@@ -323,7 +323,7 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
       btn.style.background = "var(--key)";
       btn.style.color = "var(--on-key)";
     } else {
-      btn.textContent = "전체 품목 보기";
+      btn.textContent = cat ? `전체 검색 중 (${name}만)` : "전체 검색 중";
       btn.style.background = "var(--fill)";
       btn.style.color = "var(--quiet)";
     }
