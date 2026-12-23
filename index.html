@@ -831,7 +831,7 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
     showStatus($("cfgStatus"), cfg.sheetUrl ? "✓ 구글 시트 연결 설정 저장!" : "작업자 이름 저장 완료.", "ok");
   });
 
-  $("syncPullBtn").addEventListener("click", async () => {
+  if ($("syncPullBtn")) $("syncPullBtn").addEventListener("click", async () => {
     if (!cfg.sheetUrl) { switchTab("export"); return; }
     try {
       const r = await fetch(cfg.sheetUrl);
@@ -846,7 +846,7 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
     lang = lang === "ko" ? "en" : "ko";
     $("langBtn").textContent = lang === "ko" ? "EN" : "한국어";
     $("liveScanBtn").textContent = lang === "ko" ? "실시간 스캔" : "Live Scan";
-    $("camShotBtn").textContent = lang === "ko" ? "카메라 촬영" : "Take Photo";
+    if ($("camShotBtn")) $("camShotBtn").textContent = lang === "ko" ? "카메라 촬영" : "Take Photo";
     $("saveBtn").textContent = lang === "ko" ? "③ 저장하고 다음으로" : "③ Save & Next";
   });
 
@@ -997,9 +997,9 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
 
   if ($("findInput")) $("findInput").addEventListener("input", renderFind);
   function renderFind() { if (!$("findResults")) return;
-    $("statStickers").textContent = records.length;
-    $("statItems").textContent = new Set(records.map(r => r.item_code || r.item_name)).size;
-    $("statZones").textContent = new Set(records.map(r => r.zone)).size;
+    if ($("statStickers")) $("statStickers").textContent = records.length;
+    if ($("statItems")) $("statItems").textContent = new Set(records.map(r => r.item_code || r.item_name)).size;
+    if ($("statZones")) $("statZones").textContent = new Set(records.map(r => r.zone)).size;
     const q = $("findInput").value.trim().toLowerCase();
     const filtered = q ? records.filter(r =>
       (r.qr_code||"").toLowerCase().includes(q) || (r.zone||"").toLowerCase().includes(q) ||
@@ -1054,7 +1054,7 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
         <span><span class="dot" style="background:${CAT[cat].hex};"></span>${code}</span><span>${counts[code]||0}</span>
       </div><div class="ac-meta">${bldg} · ${CAT[cat].ko}</div></button>`).join("");
     $("zoneGrid").querySelectorAll(".zone-chip").forEach(btn => btn.addEventListener("click", () => {
-      $("findInput").value = btn.dataset.zone; switchTab("find");
+      if ($("findInput")) $("findInput").value = btn.dataset.zone; switchTab("find");
     }));
   }
   function buildCsv() { if (!$("exportCsv")) return;
