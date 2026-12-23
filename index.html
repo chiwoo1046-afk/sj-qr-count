@@ -828,7 +828,7 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
     cfg.sheetUrl = $("sheetUrlInput").value.trim() || cfg.sheetUrl || DEFAULT_SHEET_URL;
     localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
     $("sheetBadge").textContent = cfg.sheetUrl ? "시트 연결됨" : "시트 설정";
-    showStatus($("cfgStatus"), cfg.sheetUrl ? "✓ 구글 시트 연결 설정 저장!" : "작업자 이름 저장 완료.", "ok");
+    showStatus($("cfgStatus"), "✅ 저장되었습니다!", "ok"); showToast("✅ 저장되었습니다!");
   });
 
   if ($("syncPullBtn")) $("syncPullBtn").addEventListener("click", async () => {
@@ -983,7 +983,7 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
 
     if (cfg.sheetUrl) {
       fetch(cfg.sheetUrl, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(rec) }).catch(()=>{});
-      showStatus($("saveStatus"), `✓ 저장 + 시트 전송: ${qr_code} · ${item_name} ${qty}`, "ok"); showToast(`✅ 저장 완료! ${qr_code} · ${item_name} (${qty.toLocaleString()} ${unit})`);
+      showStatus($("saveStatus"), `✓ 저장 + 시트 전송: ${qr_code} · ${item_name} ${qty}`, "ok"); showToast(`✅ 저장되었습니다! ${qr_code} · ${item_name} (${qty.toLocaleString()} ${unit})`);
     } else {
       showStatus($("saveStatus"), `✓ 기기 저장됨: ${qr_code} · ${item_name} ${qty}`, "ok"); showToast(`✅ 기기 저장 완료! ${qr_code} · ${item_name} (${qty.toLocaleString()} ${unit})`);
     }
