@@ -503,7 +503,7 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
     const zoneCat = currentZoneCat() || "";
     const kindMap = { "라벨":"L", "박스":"B", "용기":"C", "파우치":"P", "원료":"M", "완제품":"F" };
     const aiCat = kindMap[String(info.kind || "").trim()] || "";
-    const prefCat = zoneCat || aiCat;
+    const prefCat = aiCat || zoneCat;
 
     const scored = [];
     for (let k = 0; k < ITEMS.length; k++) {
@@ -583,40 +583,6 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
       img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("이미지 읽기 실패")); };
       img.src = url;
     });
-  }
-
-  function rankItemsByOcrText(text) {
-    const clean = String(text || "").toLowerCase().replace(/[^0-9a-z가-힣\s]/g, " ");
-    const STOP = new Set(["880","188","100","200","kg","ml","박스","용기","라벨","제품","상품","주식회사","안성시","공단로","판매원","제조원","사용","보관","주의","사항","방법","특징","성분명","내용량","총중량","위생용품","경기도"]);
-    const tokens = Array.from(new Set(clean.split(/\s+/).filter(t => {
-      if (t.length < 2 || STOP.has(t)) return false;
-      if (/^\d+$/.test(t)) return false; // ignore pure numbers (prevents 880/1919 false matches!)
-      return true;
-    })));
-    const compact = clean.replace(/\s+/g, "");
-    const scored = [];
-    const zCat = catFilterOn ? currentZoneCat() : "";
-    for (let i = 0; i < ITEMS.length; i++) {
-      const it = ITEMS[i];
-      if (zCat && it[2] !== zCat) continue;
-      const hay = (it[0] + " " + it[1]).toLowerCase();
-      const hayC = hay.replace(/[^0-9a-z가-힣]/g, "");
-      let score = 0;
-      for (let j = 0; j < tokens.length; j++) {
-        const tok = tokens[j];
-        if (hay.includes(tok) || hayC.includes(tok)) {
-          score += tok.length >= 4 ? 5 : (tok.length >= 3 ? 3 : 2);
-        }
-      }
-      // Bonus for 13kg / 2kg / 1L etc. exact volume match
-      const vols = clean.match(/\d+(?:\.\d+)?\s*(?:kg|g|ml|l)/g) || [];
-      for (let v = 0; v < vols.length; v++) {
-        if (hayC.includes(vols[v].replace(/\s+/g, ""))) score += 3;
-      }
-      if (score >= 5) scored.push({ it, score });
-    }
-    scored.sort((a, b) => b.score - a.score);
-    return scored.slice(0, 8).map(x => x.it);
   }
 
   function imageFileToJpegBase64(file) {
@@ -699,7 +665,18 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
             const matches = rankItemsByOcrText(queryText, r);
             const bcNote = collectedBarcode ? ` · 바코드 ${collectedBarcode}` : "";
             if (matches.length) {
-              showCandidateList(matches, ist, `✓ AI 인식: "${queryText}"${bcNote} → 아래 후보 선택!`);
+              const top = matches[0];
+              pickedCode = top[0]; pickedName = top[1];
+              const topCat = CAT[top[2]] ? CAT[top[2]].ko : "";
+              $("itemSearch").value = `${pickedName} (${pickedCode})`;
+              updateSteps();
+              if (matches.length === 1) {
+                ac.classList.remove("show");
+                showStatus(ist, `✓ 자동 선택됨: [${topCat}] ${pickedName} (${pickedCode})${bcNote}`, "ok");
+              } else {
+                showCandidateList(matches, ist, `✓ 자동 선택됨: [${topCat}] ${pickedName} (${pickedCode})${bcNote} — 다른 거면 아래서 변경`);
+              }
+              $("qtyInput").focus();
               btn.disabled = false; btn.textContent = origBtn;
               return;
             }
