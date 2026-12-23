@@ -132,6 +132,8 @@ video { width: 100%; max-height: 300px; object-fit: cover; display: block; }
   .save-toast-ico { font-size: 42px; line-height: 1; margin-bottom: 10px; }
   .save-toast-title { font-size: 21px; font-weight: 800; letter-spacing: -0.02em; }
   .save-toast-sub { font-size: 13.5px; opacity: .92; margin-top: 8px; line-height: 1.4; word-break: keep-all; }
+  .is-filled { background: #E8F5E9 !important; border: 1.5px solid #1B5E20 !important; color: #0F3D13 !important; }
+  input:not([type="file"]):not([type="hidden"]):focus, select:focus { outline: none; border: 1.5px solid #1B5E20 !important; }
 </style>
 </head>
 <body>
@@ -1244,6 +1246,20 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
     }).catch(() => {});
   }
 })();
+
+  function syncFilledStates() {
+    document.querySelectorAll('input:not([type="file"]):not([type="hidden"]):not([type="checkbox"]), select').forEach(el => {
+      if (el.id === "zoneSelect" || el.id === "unitSelect") return;
+      const v = String(el.value || "").trim();
+      const filled = v !== "" && !(el.id === "qtyInput" && (v === "0" || Number(v) === 0));
+      el.classList.toggle("is-filled", filled);
+    });
+  }
+  document.addEventListener("input", syncFilledStates, true);
+  document.addEventListener("change", syncFilledStates, true);
+  document.addEventListener("click", () => setTimeout(syncFilledStates, 60), true);
+  setInterval(syncFilledStates, 450);
+  syncFilledStates();
 </script>
 </body>
 </html>
