@@ -218,6 +218,7 @@ video { width: 100%; max-height: 300px; object-fit: cover; display: block; }
         <button class="btn-main" id="saveBtn" type="button">③ 저장하고 다음으로</button>
       </div>
       <div class="status" id="saveStatus"></div>
+      <button class="btn-sub hidden" id="undoLastBtn" type="button" style="width:100%;margin-top:8px;">방금 저장한 건 다시 불러와 수정하기</button>
     </div>
   </section>
 
@@ -279,7 +280,7 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
   const urlParams = new URLSearchParams(location.search);
   if (urlParams.get("sheet")) { cfg.sheetUrl = urlParams.get("sheet"); localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); }
 
-  let lang = "ko", pickedCode = "", pickedName = "", camStream = null, scanTimer = null, catFilterOn = true;
+  let lang = "ko", pickedCode = "", pickedName = "", camStream = null, scanTimer = null, catFilterOn = true, lastSavedRec = null;
   const $ = id => document.getElementById(id);
 
   $("workerInput").value = cfg.worker || "";
@@ -377,7 +378,7 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
         $("itemSearch").value = pickedName ? `${pickedName} (${pickedCode})` : pickedCode;
         $("qtyInput").value = ex.qty; $("unitSelect").value = ex.unit || "EA";
         $("memoInput").value = ex.memo || ""; $("delBtn").classList.remove("hidden");
-        showStatus($("scanStatus"), `✓ ${up} [${formatZoneLoc(z)}] 기존 기록 불러옴`, "ok");
+        showStatus($("scanStatus"), `⚠️ 이미 입력됨: ${up} [${formatZoneLoc(z)}] · ${ex.item_name} (${Number(ex.qty).toLocaleString()} ${ex.unit||""}) — 덮어쓰려면 수정 후 저장하세요`, "ok");
       } else {
         $("delBtn").classList.add("hidden");
         showStatus($("scanStatus"), `✓ 인식: ${up} · 위치: ${formatZoneLoc(z)}`, "ok");
@@ -603,6 +604,8 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
   $("zoneSelect").addEventListener("change", () => {
     const z = $("zoneSelect").value;
     if (!$("qrInput").value.trim() || !$("qrInput").value.toUpperCase().startsWith(z+"-")) $("qrInput").value = nextQrNumber("", z);
+    cfg.lastZone = z;
+    try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch (e) {}
     updateZoneLocBox(); updateSteps();
   });
   $("nextNumBtn").addEventListener("click", () => {
@@ -663,6 +666,11 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
     const idx = records.findIndex(r => r.qr_code === qr_code);
     if (idx >= 0) records[idx] = rec; else records.push(rec);
     records.sort(compareQr);
+    lastSavedRec = rec;
+    cfg.lastZone = zone;
+    try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch (e) {}
+    $("undoLastBtn").textContent = `방금 저장: ${qr_code} (${qty} ${unit}) 다시 수정하기`;
+    $("undoLastBtn").classList.remove("hidden");
     persist();
 
     if (cfg.sheetUrl) {
@@ -721,7 +729,7 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
             <div class="ac-title" style="margin-top:2px;">${escapeHtml(r.item_name||"-")}</div>
             <div class="ac-meta">${escapeHtml(r.item_code||"")}${r.barcode ? " · 바코드 " + escapeHtml(r.barcode) : ""}${r.memo ? " · " + escapeHtml(r.memo) : ""}</div>
           </div>
-          <div class="list-qty">${Number(r.qty).toLocaleString()}<div class="ac-meta">${escapeHtml(r.unit||"")}</div></div>
+          <div class="list-qty" style="${Number(r.qty)===0?'color:var(--err);':''}">${Number(r.qty).toLocaleString()}<div class="ac-meta">${escapeHtml(r.unit||"")}</div></div>
         </div>`;
       }).join("");
       return head + itemsHtml;
@@ -745,6 +753,26 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
     $("exportCsv").href = URL.createObjectURL(new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" }));
   }
 
+  $("undoLastBtn").addEventListener("click", () => {
+    if (!lastSavedRec) return;
+    $("qrInput").value = lastSavedRec.qr_code;
+    $("zoneSelect").value = lastSavedRec.zone;
+    pickedCode = lastSavedRec.item_code; pickedName = lastSavedRec.item_name;
+    $("itemSearch").value = pickedName ? `${pickedName} (${pickedCode})` : pickedCode;
+    $("barcodeInput").value = lastSavedRec.barcode || "";
+    $("qtyInput").value = lastSavedRec.qty;
+    $("unitSelect").value = lastSavedRec.unit || "EA";
+    $("memoInput").value = lastSavedRec.memo || "";
+    $("undoLastBtn").classList.add("hidden");
+    updateZoneLocBox(); updateSteps();
+    $("qtyInput").focus();
+  });
+  if (cfg.lastZone && ZONE_MAP[cfg.lastZone]) {
+    $("zoneSelect").value = cfg.lastZone;
+  }
+  if (!$("qrInput").value.trim()) {
+    $("qrInput").value = nextQrNumber("", $("zoneSelect").value);
+  }
   $("catFilterBtn").addEventListener("click", () => {
     catFilterOn = !catFilterOn;
     updateCatFilterBtn();
