@@ -980,7 +980,7 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
     const now = new Date();
     const updated_at = `${now.getMonth()+1}/${now.getDate()} ${String(now.getHours()).padStart(2,"0")}:${String(now.getMinutes()).padStart(2,"0")}`;
     const rec = { qr_code, zone, item_code, item_name, qty, unit, memo, worker: cfg.worker || "", barcode, updated_at };
-    const idx = records.findIndex(r => r.qr_code === qr_code);
+    const idx = records.findIndex(r => r.qr_code === qr_code && r.item_code === item_code);
     if (idx >= 0) records[idx] = rec; else records.push(rec);
     records.sort(compareQr);
     lastSavedRec = rec;
