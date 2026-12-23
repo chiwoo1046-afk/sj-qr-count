@@ -134,6 +134,19 @@ video { width: 100%; max-height: 300px; object-fit: cover; display: block; }
 </style>
 </head>
 <body>
+
+<div id="dupModal" class="hidden" style="position:fixed;inset:0;z-index:10000;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.35);padding:20px;">
+  <div style="background:#FFFFFF;border-radius:20px;padding:22px;width:100%;max-width:340px;box-shadow:0 20px 60px rgba(0,0,0,.3);text-align:center;">
+    <div style="font-size:34px;line-height:1;margin-bottom:8px;">⚠️</div>
+    <div style="font-size:18px;font-weight:800;color:#111827;margin-bottom:6px;">아까 올린 품목이에요!</div>
+    <div id="dupModalInfo" style="font-size:13.5px;color:#374151;line-height:1.5;margin-bottom:16px;background:#F4F6F9;padding:10px 12px;border-radius:12px;"></div>
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      <button type="button" id="dupOverwriteBtn" style="min-height:48px;border:0;border-radius:12px;background:#1B5E20;color:#fff;font:inherit;font-size:15px;font-weight:800;cursor:pointer;">🔄 수정 (덮어쓰기)</button>
+      <button type="button" id="dupAppendBtn" style="min-height:48px;border:1.5px solid #1B5E20;border-radius:12px;background:#E8F5E9;color:#1B5E20;font:inherit;font-size:15px;font-weight:800;cursor:pointer;">➕ 새 줄로 추가</button>
+      <button type="button" id="dupCancelBtn" style="min-height:42px;border:0;border-radius:12px;background:#F1F5F9;color:#475569;font:inherit;font-size:14px;font-weight:700;cursor:pointer;">취소</button>
+    </div>
+  </div>
+</div>
 <div class="save-toast" id="saveToast" onclick="this.classList.remove('show')"><div class="save-toast-box"><div class="save-toast-ico">✅</div><div class="save-toast-title" id="saveToastTitle">저장되었습니다!</div><div class="save-toast-sub" id="saveToastSub"></div></div></div>
 <div class="wrap">
   <header>
@@ -1038,31 +1051,50 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
       bmap[barcode] = item_code;
       try { localStorage.setItem(BMAP_KEY, JSON.stringify(bmap)); } catch (e) {}
     }
-    const now = new Date();
-    const updated_at = `${now.getMonth()+1}/${now.getDate()} ${String(now.getHours()).padStart(2,"0")}:${String(now.getMinutes()).padStart(2,"0")}`;
-    const rec = { action: "upsert", qr_code, zone, item_code, item_name, qty, unit, memo, worker: cfg.worker || "", barcode, updated_at };
-    const idx = records.findIndex(r => r.qr_code === qr_code && r.item_code === item_code);
-    if (idx >= 0) records[idx] = rec; else records.push(rec);
-    records.sort(compareQr);
-    lastSavedRec = rec;
-    cfg.lastZone = zone;
-    try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch (e) {}
-    $("undoLastBtn").textContent = `방금 저장: ${qr_code} (${qty} ${unit}) 다시 수정하기`;
-    $("undoLastBtn").classList.remove("hidden");
-    persist();
-
-    if (cfg.sheetUrl) {
-      fetch(cfg.sheetUrl, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(rec) }).catch(()=>{});
-      showStatus($("saveStatus"), `✓ 저장 + 시트 전송: ${qr_code} · ${item_name} ${qty}`, "ok"); showToast(`✅ 저장되었습니다! ${qr_code} · ${item_name} (${qty.toLocaleString()} ${unit})`);
-    } else {
-      showStatus($("saveStatus"), `✓ 기기 저장됨: ${qr_code} · ${item_name} ${qty}`, "ok"); showToast(`✅ 기기 저장 완료! ${qr_code} · ${item_name} (${qty.toLocaleString()} ${unit})`);
+    const existing = records.find(r => r.qr_code === qr_code && r.item_code === item_code);
+    const finalizeSave = (mode) => {
+      const now = new Date();
+      const updated_at = `${now.getMonth()+1}/${now.getDate()} ${String(now.getHours()).padStart(2,"0")}:${String(now.getMinutes()).padStart(2,"0")}`;
+      const rec = { action: mode, qr_code, zone, item_code, item_name, qty, unit, memo, worker: cfg.worker || "", barcode, updated_at };
+      if (mode === "upsert") {
+        const idx = records.findIndex(r => r.qr_code === qr_code && r.item_code === item_code);
+        if (idx >= 0) records[idx] = rec; else records.push(rec);
+      } else {
+        records.push(rec);
+      }
+      records.sort(compareQr);
+      lastSavedRec = rec;
+      cfg.lastZone = zone;
+      try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch (e) {}
+      $("undoLastBtn").textContent = `방금 저장: ${qr_code} (${qty} ${unit}) 다시 수정하기`;
+      $("undoLastBtn").classList.remove("hidden");
+      persist();
+      if (cfg.sheetUrl) {
+        fetch(cfg.sheetUrl, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(rec) }).catch(()=>{});
+        const label = mode === "upsert" && existing ? "수정" : "저장";
+        showStatus($("saveStatus"), `✓ ${label} + 시트 전송: ${qr_code} · ${item_name} ${qty}`, "ok");
+        showToast(`✅ ${label}되었습니다! ${qr_code} · ${item_name} (${qty.toLocaleString()} ${unit})`);
+      } else {
+        showStatus($("saveStatus"), `✓ 기기 저장됨: ${qr_code} · ${item_name} ${qty}`, "ok");
+        showToast(`✅ 저장되었습니다! ${qr_code} · ${item_name} (${qty.toLocaleString()} ${unit})`);
+      }
+      $("qrInput").value = nextQrNumber(qr_code, zone);
+      pickedCode = ""; pickedName = ""; $("itemSearch").value = ""; $("barcodeInput").value = ""; $("qtyInput").value = ""; $("memoInput").value = "";
+      resetBundleCalc();
+      ac.innerHTML = ""; ac.classList.remove("show");
+      $("itemPhotoStatus").classList.remove("show");
+      $("delBtn").classList.add("hidden"); renderSavedAtQr(); updateSteps(); $("itemSearch").focus();
+    };
+    if (existing) {
+      const m = $("dupModal"), info = $("dupModalInfo");
+      info.innerHTML = `<b>${esc(qr_code)}</b> · ${esc(item_name)}<br>기존: <b>${Number(existing.qty).toLocaleString()} ${esc(existing.unit || "EA")}</b> → 새 입력: <b style="color:#1B5E20;">${qty.toLocaleString()} ${esc(unit)}</b><br><span style="font-size:12px;color:#64748B;">추가로 올릴지, 기존 수량을 수정할지 골라 주세요.</span>`;
+      m.style.display = "flex"; m.classList.remove("hidden");
+      $("dupOverwriteBtn").onclick = () => { m.style.display = "none"; m.classList.add("hidden"); finalizeSave("upsert"); };
+      $("dupAppendBtn").onclick = () => { m.style.display = "none"; m.classList.add("hidden"); finalizeSave("append"); };
+      $("dupCancelBtn").onclick = () => { m.style.display = "none"; m.classList.add("hidden"); };
+      return;
     }
-    $("qrInput").value = nextQrNumber(qr_code, zone);
-    pickedCode = ""; pickedName = ""; $("itemSearch").value = ""; $("barcodeInput").value = ""; $("qtyInput").value = ""; $("memoInput").value = "";
-    resetBundleCalc();
-    ac.innerHTML = ""; ac.classList.remove("show");
-    $("itemPhotoStatus").classList.remove("show");
-    $("delBtn").classList.add("hidden"); renderSavedAtQr(); updateSteps(); $("itemSearch").focus();
+    finalizeSave("append");
   });
 
   if ($("findInput")) $("findInput").addEventListener("input", renderFind);
