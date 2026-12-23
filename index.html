@@ -236,19 +236,11 @@ video { width: 100%; max-height: 300px; object-fit: cover; display: block; }
         <div class="bc-grid" id="bcBundles">
           <input class="bc-in bc-b" type="number" inputmode="decimal" placeholder="묶음1">
           <input class="bc-in bc-b" type="number" inputmode="decimal" placeholder="묶음2">
-          <input class="bc-in bc-b" type="number" inputmode="decimal" placeholder="묶음3">
-          <input class="bc-in bc-b" type="number" inputmode="decimal" placeholder="묶음4">
-          <input class="bc-in bc-b" type="number" inputmode="decimal" placeholder="묶음5">
-          <input class="bc-in bc-b" type="number" inputmode="decimal" placeholder="묶음6">
-          <input class="bc-in bc-b" type="number" inputmode="decimal" placeholder="묶음7">
-          <input class="bc-in bc-b" type="number" inputmode="decimal" placeholder="묶음8">
-          <input class="bc-in bc-b" type="number" inputmode="decimal" placeholder="묶음9">
         </div>
-        <div class="bc-row-lbl"><span><b>낱개박스</b> (잔량 입력)</span><button type="button" class="bc-add" id="bcAddLoose">+ 낱개박스</button></div>
+        <div class="bc-row-lbl"><span><b>낱개</b> (박스기본)</span><button type="button" class="bc-add" id="bcAddLoose">+ 낱개칸</button></div>
         <div class="bc-grid" id="bcLooses">
-          <input class="bc-in bc-l" type="number" inputmode="decimal" placeholder="낱개박스1">
-          <input class="bc-in bc-l" type="number" inputmode="decimal" placeholder="낱개박스2">
-          <input class="bc-in bc-l" type="number" inputmode="decimal" placeholder="낱개박스3">
+          <input class="bc-in bc-l" type="number" inputmode="decimal" placeholder="낱개1">
+          <input class="bc-in bc-l" type="number" inputmode="decimal" placeholder="낱개2">
         </div>
         <div class="bc-res" id="bcResult">숫자 입력 → ③ 수량·메모 계산식 자동 완성!</div>
       </div>
@@ -969,7 +961,7 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
   $("bcAddLoose").addEventListener("click", () => {
     const n = document.querySelectorAll("#bcLooses .bc-l").length + 1;
     const inp = document.createElement("input");
-    inp.className = "bc-in bc-l"; inp.type = "number"; inp.inputMode = "decimal"; inp.placeholder = "낱개박스" + n;
+    inp.className = "bc-in bc-l"; inp.type = "number"; inp.inputMode = "decimal"; inp.placeholder = "낱개" + n;
     $("bcLooses").appendChild(inp); bindBcInputs(); inp.focus();
   });
   $("bcResetBtn").addEventListener("click", resetBundleCalc);
