@@ -160,7 +160,7 @@ video { width: 100%; max-height: 300px; object-fit: cover; display: block; }
   <header>
     <h1 id="appTitle">성진켐 QR 재고실사</h1>
     <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
-      <span id="verBadge" style="font-size:10.5px;font-weight:800;color:#64748B;background:#E2E8F0;padding:3px 7px;border-radius:999px;">v62</span>
+      <span id="verBadge" style="font-size:10.5px;font-weight:800;color:#64748B;background:#E2E8F0;padding:3px 7px;border-radius:999px;">v63</span>
       <span id="netBadge" style="font-size:11px;font-weight:800;color:#1B5E20;background:#E8F5E9;padding:4px 8px;border-radius:999px;">● 온라인</span>
       <button class="pill-btn" id="sheetBadge" type="button">시트 설정</button>
       <button class="pill-btn" id="langBtn" type="button">EN</button>
@@ -289,6 +289,7 @@ video { width: 100%; max-height: 300px; object-fit: cover; display: block; }
         <input type="checkbox" id="voiceToggle" checked style="width:18px;height:18px;accent-color:#1B5E20;">
         🔊 음성 안내 켜기 ("스캔 완료" · "저장되었습니다")
       </label>
+      <button type="button" id="testVoiceBtn" style="margin-top:8px;width:100%;min-height:40px;border:1.5px solid #1B5E20;background:#E8F5E9;color:#1B5E20;border-radius:10px;font:inherit;font-size:13.5px;font-weight:800;cursor:pointer;">🔊 소리 · 음성 테스트</button>
       <button class="btn-main" id="saveCfgBtn" type="button" style="margin-top:12px;">설정 저장</button>
       <p class="hint">이름과 작업 품목군은 이 폰에 자동 저장돼요.</p>
       <div class="status" id="cfgStatus"></div>
@@ -395,14 +396,63 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
     if (el) return el.checked;
     return cfg.voice !== false;
   }
-  function speakMsg(ko, en) {
+  let _audioCtx = null;
+  function unlockAudio() {
     try {
-      if (!isVoiceOn() || !("speechSynthesis" in window)) return;
-      window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(lang === "en" ? (en || ko) : ko);
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) {
+        if (!_audioCtx) _audioCtx = new AC();
+        if (_audioCtx.state === "suspended") _audioCtx.resume();
+      }
+      if ("speechSynthesis" in window) {
+        window.speechSynthesis.getVoices();
+      }
+    } catch (e) {}
+  }
+  document.addEventListener("pointerdown", unlockAudio, { passive: true, capture: true });
+  document.addEventListener("click", unlockAudio, { passive: true, capture: true });
+
+  function playChime(kind) {
+    try {
+      if (!isVoiceOn()) return;
+      unlockAudio();
+      if (!_audioCtx) return;
+      const now = _audioCtx.currentTime;
+      const notes = kind === "warn" ? [[330, 0, 0.14], [260, 0.16, 0.18]] : [[659.25, 0, 0.11], [880, 0.12, 0.18]];
+      notes.forEach(([freq, delay, dur]) => {
+        const osc = _audioCtx.createOscillator();
+        const gain = _audioCtx.createGain();
+        osc.type = kind === "warn" ? "square" : "sine";
+        osc.frequency.setValueAtTime(freq, now + delay);
+        gain.gain.setValueAtTime(0.001, now + delay);
+        gain.gain.exponentialRampToValueAtTime(kind === "warn" ? 0.12 : 0.22, now + delay + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + delay + dur);
+        osc.connect(gain); gain.connect(_audioCtx.destination);
+        osc.start(now + delay); osc.stop(now + delay + dur + 0.02);
+      });
+    } catch (e) {}
+  }
+
+  function speakMsg(ko, en) {
+    if (!isVoiceOn()) return;
+    const isWarn = String(ko).includes("확인") || String(ko).includes("다른 작업자") || String(ko).includes("차이");
+    playChime(isWarn ? "warn" : "ok");
+    try {
+      if (!("speechSynthesis" in window)) return;
+      const text = lang === "en" ? (en || ko) : ko;
+      const targetLang = lang === "en" ? "en" : "ko";
+      const u = new SpeechSynthesisUtterance(text);
       u.lang = lang === "en" ? "en-US" : "ko-KR";
-      u.rate = 1.08;
-      window.speechSynthesis.speak(u);
+      u.volume = 1;
+      u.rate = 1.05;
+      u.pitch = 1.0;
+      const voices = window.speechSynthesis.getVoices() || [];
+      const match = voices.find(v => String(v.lang || "").toLowerCase().startsWith(targetLang));
+      if (match) u.voice = match;
+      window.speechSynthesis.cancel();
+      setTimeout(() => {
+        try { window.speechSynthesis.speak(u); } catch (e) {}
+      }, 40);
     } catch (e) {}
   }
   function updateNetBadge() {
@@ -1484,7 +1534,13 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
       pushToSheet(rec, "append");
       speakMsg("구역 완료", "Zone complete");
       showToast(`✅ ${z} 구역 완료 표시됨!`, `${cfg.worker}님 기록`);
-      updateNetBadge();
+      if ($("testVoiceBtn")) {
+    $("testVoiceBtn").addEventListener("click", () => {
+      unlockAudio();
+      speakMsg("소리 테스트입니다. 저장되었습니다.", "Sound test. Saved.");
+    });
+  }
+  updateNetBadge();
     });
   }
   updateNetBadge();
