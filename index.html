@@ -965,7 +965,7 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
     }).join("");
   }
 
-  function renderZoneGrid() {
+  function renderZoneGrid() { if (!$("zoneGrid")) return;
     const counts = Object.create(null); records.forEach(r => { counts[r.zone] = (counts[r.zone]||0)+1; });
     $("zoneGrid").innerHTML = ZONES.map(([code, bldg, desc, cat]) => `<button type="button" class="zone-chip" data-zone="${code}">
       <div style="display:flex;justify-content:space-between;font-weight:700;font-size:13px;">
