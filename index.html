@@ -255,25 +255,22 @@ video { width: 100%; max-height: 300px; object-fit: cover; display: block; }
     <div class="card">
       <label class="field-label" for="workerInput" style="margin-top:0;">작업자 이름 (구글 시트에 함께 기록)</label>
       <input id="workerInput" placeholder="예: 김지남, 팀A">
+      <label class="field-label" style="margin-top:12px;">지금 작업 중인 품목군 (사진·검색 최우선)</label>
+      <div class="wc-grid" id="workCatGrid">
+        <button type="button" class="wc-chip" data-wc="">전체</button>
+        <button type="button" class="wc-chip" data-wc="F">📦 완제품</button>
+        <button type="button" class="wc-chip" data-wc="B">📫 박스</button>
+        <button type="button" class="wc-chip" data-wc="L">🏷️ 라벨</button>
+        <button type="button" class="wc-chip" data-wc="C">🧴 용기</button>
+        <button type="button" class="wc-chip" data-wc="P">🛍️ 파우치</button>
+        <button type="button" class="wc-chip" data-wc="M">🧪 원료</button>
+      </div>
       <label class="field-label" for="sheetUrlInput">구글 시트 Apps Script URL (/exec)</label>
       <input id="sheetUrlInput" placeholder="https://script.google.com/macros/s/.../exec">
       <button class="btn-main" id="saveCfgBtn" type="button" style="margin-top:10px;">설정 저장</button>
       <p class="hint">URL을 넣으면 저장할 때마다 구글 시트로 실시간 전송돼요 (피클 사용량 0원!).</p>
       <div class="status" id="cfgStatus"></div>
     </div>
-      <div class="card">
-        <div class="sec-title">지금 작업 중인 품목군</div>
-        <div class="hint" style="margin-bottom:6px;">여기서 골라 두면 사진 AI 인식·검색이 이 품목군을 최우선으로 자동 선택해요. (폰에 기억됨)</div>
-        <div class="wc-grid" id="workCatGrid">
-          <button type="button" class="wc-chip" data-wc="">전체</button>
-          <button type="button" class="wc-chip" data-wc="L">🏷️ 라벨</button>
-          <button type="button" class="wc-chip" data-wc="F">📦 완제품</button>
-          <button type="button" class="wc-chip" data-wc="B">📫 박스</button>
-          <button type="button" class="wc-chip" data-wc="C">🧴 용기</button>
-          <button type="button" class="wc-chip" data-wc="P">🛍️ 파우치</button>
-          <button type="button" class="wc-chip" data-wc="M">🧪 원료</button>
-        </div>
-      </div>
     <div class="card"><div class="zone-grid" id="zoneGrid"></div></div>
     <div class="card" style="display:flex;flex-direction:column;gap:8px;">
       <a class="btn-main" id="exportCsv" href="#" download="2026-12-31_QR재고실사_기록.csv">엑셀용 CSV 내보내기</a>
@@ -1026,7 +1023,7 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
   const wcb = $("workCatBadge");
   if (wcb) {
     wcb.addEventListener("click", () => {
-      const stab = document.querySelector('.tab[data-tab="settings"]') || document.querySelector('[data-tab="settings"]');
+      const stab = document.querySelector('[data-view="export"]') || document.querySelector('.tab:last-child');
       if (stab) stab.click();
     });
   }
