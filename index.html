@@ -428,7 +428,8 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
         $("itemSearch").value = pickedName ? `${pickedName} (${pickedCode})` : pickedCode;
         $("qtyInput").value = ex.qty; $("unitSelect").value = ex.unit || "EA";
         $("memoInput").value = ex.memo || ""; $("delBtn").classList.remove("hidden");
-        showStatus($("scanStatus"), `⚠️ 이미 입력됨: ${up} [${formatZoneLoc(z)}] · ${ex.item_name} (${Number(ex.qty).toLocaleString()} ${ex.unit||""}) — 덮어쓰려면 수정 후 저장하세요`, "ok");
+        const exAll = records.filter(r => r.qr_code === up);
+        showStatus($("scanStatus"), `📍 ${up} 현재 ${exAll.length}건: ${exAll.map(x => x.item_name + "(" + Number(x.qty).toLocaleString() + ")").join(", ")} · 다른 품목은 그대로 추가돼요!`, "ok");
       } else {
         $("delBtn").classList.add("hidden");
         showStatus($("scanStatus"), `✓ 인식: ${up} · 위치: ${formatZoneLoc(z)}`, "ok");
