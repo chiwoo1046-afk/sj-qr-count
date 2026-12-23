@@ -960,7 +960,8 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
     const memo = $("memoInput").value.trim();
     const barcode = $("barcodeInput").value.trim();
     if (!qr_code) { showStatus($("saveStatus"), "QR 번호를 입력하거나 찍어 주세요.", "err"); return; }
-    if (Number.isNaN(qty)) { showStatus($("saveStatus"), "수량을 입력해 주세요.", "err"); return; }
+    if (!item_code) { showStatus($("saveStatus"), "② 품목을 먼저 선택해 주세요.", "err"); return; }
+    if (Number.isNaN(qty)) { showStatus($("saveStatus"), "③ 수량을 입력해 주세요.", "err"); return; }
     if (barcode && item_code) {
       bmap[barcode] = item_code;
       try { localStorage.setItem(BMAP_KEY, JSON.stringify(bmap)); } catch (e) {}
@@ -985,7 +986,10 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
       showStatus($("saveStatus"), `✓ 기기 저장됨: ${qr_code} · ${item_name} ${qty}`, "ok");
     }
     $("qrInput").value = nextQrNumber(qr_code, zone);
-    pickedCode = ""; pickedName = ""; $("itemSearch").value = ""; $("qtyInput").value = ""; $("memoInput").value = "";
+    pickedCode = ""; pickedName = ""; $("itemSearch").value = ""; $("barcodeInput").value = ""; $("qtyInput").value = ""; $("memoInput").value = "";
+    resetBundleCalc();
+    ac.innerHTML = ""; ac.classList.remove("show");
+    $("itemPhotoStatus").classList.remove("show");
     $("delBtn").classList.add("hidden"); updateSteps(); $("itemSearch").focus();
   });
 
