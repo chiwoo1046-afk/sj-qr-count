@@ -858,7 +858,7 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
   });
   $("nextNumBtn").addEventListener("click", () => {
     $("qrInput").value = nextQrNumber($("qrInput").value, $("zoneSelect").value);
-    pickedCode = ""; pickedName = ""; $("itemSearch").value = ""; $("barcodeInput").value = ""; $("qtyInput").value = ""; $("memoInput").value = ""; resetBundleCalc();
+    pickedCode = ""; pickedName = ""; $("itemSearch").value = ""; $("barcodeInput").value = ""; $("qtyInput").value = ""; $("memoInput").value = ""; resetBundleCalc(); ac.innerHTML = ""; ac.classList.remove("show"); $("itemPhotoStatus").classList.remove("show");
     $("delBtn").classList.add("hidden"); updateSteps(); $("itemSearch").focus();
   });
 
