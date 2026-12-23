@@ -531,19 +531,23 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
     });
   }
 
+  function normBrandText(s) {
+    return String(s || "").toLowerCase().replace(/愛/g, "애").replace(/식왕자재|식재왕|식자왕/g, "식자재왕");
+  }
+
   function rankItemsByOcrText(rawText, aiInfo) {
     const info = aiInfo || {};
-    const txt = String(rawText || "").toLowerCase();
+    const txt = normBrandText(rawText);
     const cleaned = txt.replace(/[^0-9a-z가-힣.\s]/g, " ");
-    const STOP = new Set(["880","188","100","200","kg","ml","ea","박스","용기","라벨","파우치","원료","완제품","제품","상품","주식회사","안성시","공단로","판매원","제조원","사용","보관","주의","사항","방법","특징","성분명","내용량","총중량","위생용품","경기도","업소용","대용량","실속","실속형","정직한","표시","assacom","아사컴","tamsa","coupang","쿠팡"]);
+    const STOP = new Set(["880","188","100","200","kg","ml","ea","박스","용기","라벨","파우치","원료","완제품","제품","상품","주식회사","안성시","공단로","판매원","제조원","사용","보관","주의","사항","방법","특징","성분명","내용량","총중량","위생용품","경기도","업소용","대용량","실속","실속형","표시","assacom","아사컴","tamsa","coupang","쿠팡"]);
     const tokens = Array.from(new Set(cleaned.split(/\s+/).filter(t => {
       if (t.length < 2 || STOP.has(t)) return false;
       if (/^\d+$/.test(t)) return false;
       return true;
     })));
-    const brandTokens = String(info.brand || "").toLowerCase().replace(/[^0-9a-z가-힣\s]/g, " ").split(/\s+/).filter(t => t.length >= 2 && !/^[a-z]+$/.test(t));
-    const prodCompact = String(info.product_name || "").toLowerCase().replace(/愛/g, "애").replace(/[^0-9a-z가-힣]/g, "");
-    const fullCompact = (String(info.brand || "") + String(info.product_name || "")).toLowerCase().replace(/愛/g, "애").replace(/[^0-9a-z가-힣]/g, "");
+    const brandTokens = normBrandText(info.brand).replace(/[^0-9a-z가-힣\s]/g, " ").split(/\s+/).filter(t => t.length >= 2 && !/^[a-z]+$/.test(t));
+    const prodCompact = normBrandText(info.product_name).replace(/[^0-9a-z가-힣]/g, "");
+    const fullCompact = normBrandText(String(info.brand || "") + String(info.product_name || "")).replace(/[^0-9a-z가-힣]/g, "");
 
     // Extract ALL weights/volumes (handles "12 L (13 kg)", "18.75L", "13kg")
     const weightSrc = String(info.weight || "") + " " + txt;
@@ -646,6 +650,19 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
       if (hasDetergent && !hasRinse && name.includes("린스")) sc -= 24;
       if (hasRinse && !hasDetergent && name.includes("세제")) sc -= 24;
 
+      const hasSense = /센스/.test(txt);
+      const hasGold = /골드/.test(txt);
+      if (hasSense) {
+        if (name.includes("센스")) sc += 42;
+        else if (name.includes("골드")) sc -= 28;
+        else sc -= 15;
+      } else if (hasGold) {
+        if (name.includes("골드")) sc += 42;
+        else if (name.includes("센스")) sc -= 28;
+        else sc -= 15;
+      }
+      if (/정직한/.test(txt) && name.includes("정직한")) sc += 28;
+      if (/식자재왕/.test(txt) && name.includes("식자재왕")) sc += 45;
       if (hasBleach && !/향|라벤더|레몬|소나무/.test(txt) && /향락스|라벤더|레몬|소나무/.test(name)) {
         sc -= 12;
       }
