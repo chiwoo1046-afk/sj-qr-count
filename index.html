@@ -162,7 +162,7 @@ video { width: 100%; max-height: 300px; object-fit: cover; display: block; }
   <header>
     <h1 id="appTitle">성진켐 QR 재고실사</h1>
     <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
-      <span id="verBadge" style="font-size:10.5px;font-weight:800;color:#64748B;background:#E2E8F0;padding:3px 7px;border-radius:999px;">v104</span>
+      <span id="verBadge" style="font-size:10.5px;font-weight:800;color:#64748B;background:#E2E8F0;padding:3px 7px;border-radius:999px;">v105</span>
       <button class="pill-btn" id="guideOpenBtn" type="button" style="background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;">? 안내</button>
       <button class="pill-btn" id="voiceQuickBtn" type="button" style="background:#F1F5F9;color:#475569;border:1px solid #CBD5E1;">🔇 소리끔</button>
       <span id="netBadge" style="font-size:11px;font-weight:800;color:#1B5E20;background:#E8F5E9;padding:4px 8px;border-radius:999px;">● 온라인</span>
@@ -317,7 +317,7 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
     const hit = BARCODE_MAP[d] || BARCODE_MAP[d + '0'] || (d.length >= 14 && d.endsWith('0') ? BARCODE_MAP[d.slice(0, -1)] : null);
     return hit ? [hit.c, hit.n, hit.k] : null;
   }
-  const SHARED_BARCODES = {"8809060160042": [{"c": "8809060160042", "n": "리오 향락스 2L", "k": "F"}, {"c": "8809060160042-B", "n": "미스터똑 주방세제 1kg", "k": "F"}], "8809060160066": [{"c": "8809060160066", "n": "리오락스 12L(13kg)", "k": "F"}, {"c": "8809060160066-B", "n": "미스터똑 주방세제 2kg", "k": "F"}], "8809060168222": [{"c": "8809060168222", "n": "하나로굿 프리미엄 주방세제 750ml", "k": "F"}, {"c": "8809060168222-B", "n": "마트킹 섬유유연제 라벤더 18.75L(20kg)", "k": "F"}], "8809060169038": [{"c": "8809060169038", "n": "프리미엄 오븐크리너 20KG", "k": "F"}, {"c": "8809060169038-B", "n": "마트킹 프리오븐크리너", "k": "F"}], "8809060160493": [{"c": "8809060160493", "n": "리오퐁 뽀드득 주방세제 프리미엄", "k": "F"}, {"c": "8809060160493-B", "n": "리오퐁 시트러스 리필 1Kg", "k": "F"}]};
+  const SHARED_BARCODES = {"8809060160042": [{"c": "8809060160042", "n": "리오 향락스 2L", "k": "F"}, {"c": "8809060160042-B", "n": "미스터똑 주방세제 1kg", "k": "F"}], "8809060160066": [{"c": "8809060160066", "n": "리오락스 12L(13kg)", "k": "F"}, {"c": "8809060160066-B", "n": "미스터똑 주방세제 2kg", "k": "F"}], "8809060168222": [{"c": "8809060168222", "n": "하나로굿 프리미엄 주방세제 750ml", "k": "F"}, {"c": "8809060168222-B", "n": "마트킹 섬유유연제 라벤더 18.75L(20kg)", "k": "F"}], "8809060169038": [{"c": "8809060169038", "n": "프리미엄 오븐크리너 20KG", "k": "F"}, {"c": "8809060169038-B", "n": "마트킹 프리오븐크리너", "k": "F"}], "8809060160493": [{"c": "8809060160493", "n": "리오퐁 뽀드득 주방세제 프리미엄", "k": "F"}, {"c": "8809060160493-B", "n": "리오퐁 시트러스 리필 1Kg", "k": "F"}], "8809060160035": [{"c": "ㄴ5101", "n": "리오퐁 스페셜 주방세제 13kg(12.5L)", "k": "F"}, {"c": "완-리오10170", "n": "리오 프리미엄 초음파 전용세제 12.5L(13kg)", "k": "F"}]};
   function getSharedBarcodePair(raw) {
     const d = String(raw || "").replace(/\D+/g, "");
     return (d && SHARED_BARCODES[d]) ? { bc: d, pair: SHARED_BARCODES[d] } : null;
@@ -1393,8 +1393,8 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
               const pName = String(r.product_name || "").toLowerCase().replace(/\s+/g, "");
               const m0 = _sharedAi.pair[0].n.toLowerCase().replace(/\s+/g, "");
               const m1 = _sharedAi.pair[1].n.toLowerCase().replace(/\s+/g, "");
-              const hitA = pName && (m0.includes(pName.slice(0,3)) || pName.includes("락스") && m0.includes("락스") || pName.includes("하나로") && m0.includes("하나로") || pName.includes("프리미엄") && m0.includes("프리미엄") || pName.includes("뽀드득") && m0.includes("뽀드득"));
-              const hitB = pName && (m1.includes(pName.slice(0,3)) || pName.includes("미스터") && m1.includes("미스터") || pName.includes("마트킹") && m1.includes("마트킹") || pName.includes("시트러스") && m1.includes("시트러스") || pName.includes("리필") && m1.includes("리필"));
+              const hitA = pName && (m0.includes(pName.slice(0,3)) || pName.includes("락스") && m0.includes("락스") || pName.includes("하나로") && m0.includes("하나로") || pName.includes("프리미엄") && m0.includes("프리미엄") || pName.includes("뽀드득") && m0.includes("뽀드득") || pName.includes("스페셜") && m0.includes("스페셜") || pName.includes("리오퐁") && m0.includes("리오퐁"));
+              const hitB = pName && (m1.includes(pName.slice(0,3)) || pName.includes("미스터") && m1.includes("미스터") || pName.includes("마트킹") && m1.includes("마트킹") || pName.includes("시트러스") && m1.includes("시트러스") || pName.includes("리필") && m1.includes("리필") || pName.includes("초음파") && m1.includes("초음파"));
               if ((hitA && hitB) || (!hitA && !hitB)) {
                 renderSharedBarcodePicker(_sharedAi.bc, _sharedAi.pair, ist);
                 btn.disabled = false; btn.textContent = origBtn;
