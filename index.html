@@ -162,7 +162,7 @@ video { width: 100%; max-height: 300px; object-fit: cover; display: block; }
   <header>
     <h1 id="appTitle">성진켐 QR 재고실사</h1>
     <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
-      <span id="verBadge" style="font-size:10.5px;font-weight:800;color:#64748B;background:#E2E8F0;padding:3px 7px;border-radius:999px;">v106</span>
+      <span id="verBadge" style="font-size:10.5px;font-weight:800;color:#64748B;background:#E2E8F0;padding:3px 7px;border-radius:999px;">v107</span>
       <button class="pill-btn" id="guideOpenBtn" type="button" style="background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;">? 안내</button>
       <button class="pill-btn" id="voiceQuickBtn" type="button" style="background:#F1F5F9;color:#475569;border:1px solid #CBD5E1;">🔇 소리끔</button>
       <span id="netBadge" style="font-size:11px;font-weight:800;color:#1B5E20;background:#E8F5E9;padding:4px 8px;border-radius:999px;">● 온라인</span>
@@ -1320,6 +1320,12 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
 
   $("itemCamInput").addEventListener("change", async e => {
     const file = e.target.files[0]; if (!file) return;
+    // Always wipe previous item/search/candidates immediately on new photo
+    pickedCode = ""; pickedName = "";
+    $("itemSearch").value = "";
+    $("barcodeInput").value = "";
+    ac.innerHTML = ""; ac.classList.remove("show");
+    updateSteps();
     const _tn = new Date();
     lastTestPhotoAt = `${String(_tn.getHours()).padStart(2,"0")}:${String(_tn.getMinutes()).padStart(2,"0")}:${String(_tn.getSeconds()).padStart(2,"0")}`;
     const ist = $("itemPhotoStatus");
@@ -1416,31 +1422,17 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
             const matches = rankItemsByOcrText(queryText, r);
             const bcNote = collectedBarcode ? ` · 바코드 ${collectedBarcode}` : "";
             if (matches.length) {
-              const topL = matches.find(m => m[2] === "L") || null;
-              const topF = matches.find(m => m[2] === "F") || null;
-              const topWC = cfg.workCat ? (matches.find(m => m[2] === cfg.workCat) || null) : null;
-              const preferF = cfg.workCat ? cfg.workCat === "F" : String(r.kind || "").trim() === "완제품";
-              const top = topWC || (preferF ? (topF || matches[0]) : (topL || matches[0]));
-              pickedCode = top[0]; pickedName = top[1]; if (typeof applyPackForItem === "function") applyPackForItem(pickedCode);
-              const topCat = CAT[top[2]] ? CAT[top[2]].ko : "";
-              $("itemSearch").value = `${pickedName} (${pickedCode})`;
+              const wcMatches = cfg.workCat ? matches.filter(m => m[2] === cfg.workCat) : [];
+              const listToShow = wcMatches.length ? wcMatches : matches;
+              // Never auto-fill a guessed/similar item without an exact barcode match!
+              pickedCode = ""; pickedName = "";
+              $("itemSearch").value = "";
               updateSteps();
-              if (cfg.workCat) {
-                const wcMatches = matches.filter(m => m[2] === cfg.workCat);
-                const listToShow = wcMatches.length ? wcMatches : matches;
-                const moreLabel = listToShow.length > 1 ? `다른 후보 더 보기 (${listToShow.length}개)` : `다른 후보 · 리스트에 없음`;
-                ac.innerHTML = `<button type="button" class="ab-more" id="abMoreBtnTop">${moreLabel}</button>`;
-                ac.classList.add("show");
-                $("abMoreBtnTop").addEventListener("click", () => showCandidateList(listToShow, ist, `✓ [${topCat}] 후보 선택`));
-                showStatus(ist, `✓ 자동 선택: [${topCat}] ${pickedName} (${pickedCode})${bcNote}`, "ok");
-              } else {
-                renderTwoBigChoices(
-                  matches, topL, topF, top, ist,
-                  `✓ 자동 선택: [${topCat}] ${pickedName}${bcNote} — 아래 큰 버튼으로 라벨/완제품 전환!`
-                );
-              }
-              $("qtyInput").focus();
-              if (typeof speakMsg === "function") speakMsg("인식 완료", "Matched");
+              showCandidateList(
+                listToShow, ist,
+                `❓ 바코드 미일치 — 비슷한 품목을 자동 입력하지 않았어요 ("${queryText}"${bcNote}). 아래에서 직접 선택해 주세요!`
+              );
+              if (typeof speakMsg === "function") speakMsg("직접 선택해 주세요", "Please select");
               btn.disabled = false; btn.textContent = origBtn;
               return;
             }
