@@ -162,7 +162,7 @@ video { width: 100%; max-height: 300px; object-fit: cover; display: block; }
   <header>
     <h1 id="appTitle">성진켐 QR 재고실사</h1>
     <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
-      <span id="verBadge" style="font-size:10.5px;font-weight:800;color:#64748B;background:#E2E8F0;padding:3px 7px;border-radius:999px;">v103</span>
+      <span id="verBadge" style="font-size:10.5px;font-weight:800;color:#64748B;background:#E2E8F0;padding:3px 7px;border-radius:999px;">v104</span>
       <button class="pill-btn" id="guideOpenBtn" type="button" style="background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;">? 안내</button>
       <button class="pill-btn" id="voiceQuickBtn" type="button" style="background:#F1F5F9;color:#475569;border:1px solid #CBD5E1;">🔇 소리끔</button>
       <span id="netBadge" style="font-size:11px;font-weight:800;color:#1B5E20;background:#E8F5E9;padding:4px 8px;border-radius:999px;">● 온라인</span>
@@ -1372,6 +1372,21 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
             renderSharedBarcodePicker(_sharedAi.bc, _sharedAi.pair, ist);
             btn.disabled = false; btn.textContent = origBtn;
             return;
+          }
+          if (!_sharedAi && collectedBarcode) {
+            const _bcAiHit = findByBarcode(collectedBarcode);
+            if (_bcAiHit && _bcAiHit[0]) {
+              pickedCode = _bcAiHit[0]; pickedName = _bcAiHit[1];
+              if (typeof applyPackForItem === "function") applyPackForItem(pickedCode);
+              const _bcCat = CAT[_bcAiHit[2]] ? CAT[_bcAiHit[2]].ko : "";
+              $("itemSearch").value = `${pickedName} (${pickedCode})`;
+              updateSteps();
+              showStatus(ist, `✓ 바코드 자동 선택: [${_bcCat}] ${pickedName} (${pickedCode}) · 바코드 ${collectedBarcode}`, "ok");
+              $("qtyInput").focus();
+              if (typeof speakMsg === "function") speakMsg("인식 완료", "Matched");
+              btn.disabled = false; btn.textContent = origBtn;
+              return;
+            }
           }
           if (queryText) {
             if (_sharedAi) {
