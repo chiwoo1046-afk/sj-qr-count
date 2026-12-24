@@ -162,7 +162,7 @@ video { width: 100%; max-height: 300px; object-fit: cover; display: block; }
   <header>
     <h1 id="appTitle">성진켐 QR 재고실사</h1>
     <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
-      <span id="verBadge" style="font-size:10.5px;font-weight:800;color:#64748B;background:#E2E8F0;padding:3px 7px;border-radius:999px;">v82</span>
+      <span id="verBadge" style="font-size:10.5px;font-weight:800;color:#64748B;background:#E2E8F0;padding:3px 7px;border-radius:999px;">v83</span>
       <button class="pill-btn" id="guideOpenBtn" type="button" style="background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;">? 안내</button>
       <span id="netBadge" style="font-size:11px;font-weight:800;color:#1B5E20;background:#E8F5E9;padding:4px 8px;border-radius:999px;">● 온라인</span>
       <button class="pill-btn" id="sheetBadge" type="button">시트 설정</button>
@@ -1144,26 +1144,41 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
   }
 
   let lastTestPhotoAt = "";
-  let testModeOn = localStorage.getItem("sj_qr_test_mode") !== "0"; // default ON during testing
+  // Auto date cutoff (KST): test period through 2026-12-29 23:59:59; mandatory zone QR from 2026-12-30 00:00:00!
+  const TEST_END_MS = new Date("2026-12-30T00:00:00+09:00").getTime();
+  const isInTestPeriod = () => Date.now() < TEST_END_MS;
+  let testModeManual = localStorage.getItem("sj_qr_test_mode"); // "1" | "0" | null
+  let testModeOn = isInTestPeriod() ? (testModeManual !== "0") : false;
   function renderTestModeUI() {
     const b = $("testModeBanner"), t = $("testModeBannerTxt"), c = $("testModeToggleChip");
     if (!b || !t || !c) return;
+    if (!isInTestPeriod()) {
+      testModeOn = false;
+      b.style.background = "#ECFDF5"; b.style.borderColor = "#10B981"; b.style.color = "#065F46";
+      t.textContent = "✅ 정식 실사 기간 (12/30~) · 구역 QR · 품목 · 수량 필수 입력";
+      c.textContent = "정식 모드"; c.style.background = "#065F46";
+      return;
+    }
     if (testModeOn) {
       b.style.background = "#FEF3C7"; b.style.borderColor = "#F59E0B"; b.style.color = "#92400E";
-      t.textContent = "🧪 테스트 기간 · 구역 QR 안 찍고 품목 사진만 찍고 저장해도 돼요!";
+      t.textContent = "🧪 테스트 기간 (~12/29) · 구역 QR 안 찍고 사진만 찍어 저장 가능";
       c.textContent = "끄기"; c.style.background = "#92400E";
     } else {
       b.style.background = "#F1F5F9"; b.style.borderColor = "#CBD5E1"; b.style.color = "#475569";
-      t.textContent = "정식 실사 모드 · QR·품목·수량 필수 입력";
+      t.textContent = "정식 실사 모드 (미리보기) · 구역 QR · 품목 · 수량 필수";
       c.textContent = "테스트 켜기"; c.style.background = "#475569";
     }
   }
   if ($("testModeBanner")) {
     $("testModeBanner").addEventListener("click", () => {
+      if (!isInTestPeriod()) {
+        showToast("✅ 12/30부터 정식 실사 기간이라 구역 QR이 필수예요!");
+        return;
+      }
       testModeOn = !testModeOn;
       try { localStorage.setItem("sj_qr_test_mode", testModeOn ? "1" : "0"); } catch (e) {}
       renderTestModeUI();
-      showToast(testModeOn ? "🧪 테스트 모드 켜짐 (구역 QR 없이 사진만 찍고 저장 가능)" : "✅ 정식 실사 모드로 전환됨");
+      showToast(testModeOn ? "🧪 테스트 모드 켜짐 (12/29까지 구역 QR 생략 가능)" : "✅ 정식 실사 모드로 전환됨 (구역 QR 필수)");
     });
   }
   renderTestModeUI();
@@ -1171,29 +1186,58 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
   function openWelcomeModal() {
     let m = $("welcomeModal");
     if (!m) {
+      const inTest = isInTestPeriod();
       m = document.createElement("div");
       m.id = "welcomeModal";
-      m.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.58);display:flex;align-items:center;justify-content:center;padding:16px;";
-      m.innerHTML = `<div style="background:#fff;border-radius:22px;max-width:390px;width:100%;padding:22px 20px 18px;box-shadow:0 16px 40px rgba(0,0,0,.3);line-height:1.5;">
-        <div style="font-size:19px;font-weight:900;color:#111827;margin-bottom:4px;">👋 성진켐 QR 재고실사 안내</div>
-        <div style="font-size:12.5px;font-weight:800;color:#92400E;background:#FEF3C7;border:1px solid #F59E0B;border-radius:10px;padding:8px 10px;margin:8px 0 12px;">🧪 지금은 <b>테스트 기간</b>이에요!<br><b>구역 QR은 안 찍어도 됩니다.</b> 자유롭게 연습해 보세요. (실사 전 전체 리셋 예정)</div>
-        <div style="font-size:13.5px;color:#1F2937;display:grid;gap:8px;margin-bottom:16px;">
-          <div><b>① 구역 QR 스캔 (지금은 건너뛰기 가능)</b><br><span style="color:#4B5563;font-size:12.5px;">테스트 중엔 안 찍어도 저장 시 자동으로 테스트 번호가 붙어요.</span></div>
-          <div><b>② 품목 사진 촬영</b><br><span style="color:#4B5563;font-size:12.5px;"><b>품목 사진만 찍고 바로 저장</b>해도 기록이 남아요!</span></div>
-          <div><b>③ 저장하기</b><br><span style="color:#4B5563;font-size:12.5px;">수량을 안 넣어도 테스트 중엔 기본 <b>1</b>로 저장돼요.</span></div>
+      m.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.62);display:flex;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(3px);";
+      m.innerHTML = `<div style="background:#fff;border-radius:24px;max-width:400px;width:100%;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.32);line-height:1.5;">
+        <div style="background:linear-gradient(135deg,#1B5E20,#2E7D32);color:#fff;padding:18px 20px 14px;">
+          <div style="font-size:11.5px;font-weight:800;opacity:.9;letter-spacing:.3px;">성진켐 · 에코원 재고실사</div>
+          <div style="font-size:20px;font-weight:900;margin-top:2px;">QR 재고실사 앱 사용 안내</div>
         </div>
-        <button type="button" id="welcomeStartBtn" style="width:100%;min-height:48px;border:none;border-radius:14px;background:#1B5E20;color:#fff;font:inherit;font-size:16px;font-weight:900;cursor:pointer;">시작하기</button>
+        <div style="padding:16px 20px 18px;">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px;">
+            <div style="background:${inTest ? '#FEF3C7' : '#F1F5F9'};border:1.5px solid ${inTest ? '#F59E0B' : '#CBD5E1'};border-radius:12px;padding:9px 10px;">
+              <div style="font-size:11px;font-weight:800;color:${inTest ? '#92400E' : '#475569'};">🧪 테스트 기간</div>
+              <div style="font-size:13.5px;font-weight:900;color:${inTest ? '#78350F' : '#334155'};">~ 12월 29일</div>
+              <div style="font-size:11px;color:${inTest ? '#92400E' : '#64748B'};margin-top:2px;">구역 QR 생략 가능</div>
+            </div>
+            <div style="background:${!inTest ? '#ECFDF5' : '#F8FAFC'};border:1.5px solid ${!inTest ? '#10B981' : '#CBD5E1'};border-radius:12px;padding:9px 10px;">
+              <div style="font-size:11px;font-weight:800;color:${!inTest ? '#065F46' : '#475569'};">✅ 정식 실사</div>
+              <div style="font-size:13.5px;font-weight:900;color:${!inTest ? '#064E3B' : '#334155'};">12월 30일 ~</div>
+              <div style="font-size:11px;color:${!inTest ? '#065F46' : '#64748B'};margin-top:2px;">구역 QR 꼭 필요!</div>
+            </div>
+          </div>
+          <div style="font-size:13px;color:#1F2937;display:grid;gap:9px;margin-bottom:14px;">
+            <div style="display:flex;gap:10px;align-items:flex-start;">
+              <span style="min-width:22px;height:22px;border-radius:999px;background:#E8F5E9;color:#1B5E20;font-weight:900;font-size:12px;display:flex;align-items:center;justify-content:center;">1</span>
+              <div><b>구역 QR 스캔</b><br><span style="color:#4B5563;font-size:12px;">${inTest ? '<b>12/29까진 안 찍어도 돼요.</b> 12/30부턴 꼭 먼저 찍어 주세요!' : '스티커(A-L1-001 등)를 먼저 스캔해 주세요.'}</span></div>
+            </div>
+            <div style="display:flex;gap:10px;align-items:flex-start;">
+              <span style="min-width:22px;height:22px;border-radius:999px;background:#E8F5E9;color:#1B5E20;font-weight:900;font-size:12px;display:flex;align-items:center;justify-content:center;">2</span>
+              <div><b>품목 사진 촬영 (바코드 보이게)</b><br><span style="color:#4B5563;font-size:12px;">${inTest ? '테스트 중엔 <b>사진만 찍고 바로 저장</b>해도 기록이 남아요!' : '품목을 고른 뒤 바코드가 보이게 찍어 주세요.'}</span></div>
+            </div>
+            <div style="display:flex;gap:10px;align-items:flex-start;">
+              <span style="min-width:22px;height:22px;border-radius:999px;background:#E8F5E9;color:#1B5E20;font-weight:900;font-size:12px;display:flex;align-items:center;justify-content:center;">3</span>
+              <div><b>수량 입력 → 저장</b><br><span style="color:#4B5563;font-size:12px;">${inTest ? '수량을 비워도 기본 <b>1</b>로 저장돼요. 테스트 기록은 실사 전 <b>전체 리셋</b>합니다.' : '정확한 수량과 단위를 확인하고 저장해 주세요.'}</span></div>
+            </div>
+          </div>
+          <div style="font-size:11.5px;color:#64748B;background:#F8FAFC;border-radius:10px;padding:7px 10px;margin-bottom:14px;">
+            💡 정식 실사 전에는 <b>설정</b> 탭에서 작업자 이름을 꼭 입력해 주세요. (이 안내는 상단 <b>? 안내</b>로 언제든 다시 볼 수 있어요)
+          </div>
+          <button type="button" id="welcomeStartBtn" style="width:100%;min-height:48px;border:none;border-radius:14px;background:#1B5E20;color:#fff;font:inherit;font-size:16px;font-weight:900;cursor:pointer;">${inTest ? '테스트 시작하기' : '정식 실사 시작하기'}</button>
+        </div>
       </div>`;
       document.body.appendChild(m);
       $("welcomeStartBtn").addEventListener("click", () => {
         m.style.display = "none";
-        try { localStorage.setItem("sj_qr_welcome_v82", "1"); } catch (e) {}
+        try { localStorage.setItem("sj_qr_welcome_v83", "1"); } catch (e) {}
       });
     }
     m.style.display = "flex";
   }
   if ($("guideOpenBtn")) $("guideOpenBtn").addEventListener("click", openWelcomeModal);
-  if (!localStorage.getItem("sj_qr_welcome_v82")) { setTimeout(openWelcomeModal, 350); }
+  if (!localStorage.getItem("sj_qr_welcome_v83")) { setTimeout(openWelcomeModal, 350); }
 
   $("itemCamInput").addEventListener("change", async e => {
     const file = e.target.files[0]; if (!file) return;
