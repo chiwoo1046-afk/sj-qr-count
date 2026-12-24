@@ -162,7 +162,7 @@ video { width: 100%; max-height: 300px; object-fit: cover; display: block; }
   <header>
     <h1 id="appTitle">성진켐 QR 재고실사</h1>
     <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
-      <span id="verBadge" style="font-size:10.5px;font-weight:800;color:#64748B;background:#E2E8F0;padding:3px 7px;border-radius:999px;">v105</span>
+      <span id="verBadge" style="font-size:10.5px;font-weight:800;color:#64748B;background:#E2E8F0;padding:3px 7px;border-radius:999px;">v106</span>
       <button class="pill-btn" id="guideOpenBtn" type="button" style="background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;">? 안내</button>
       <button class="pill-btn" id="voiceQuickBtn" type="button" style="background:#F1F5F9;color:#475569;border:1px solid #CBD5E1;">🔇 소리끔</button>
       <span id="netBadge" style="font-size:11px;font-weight:800;color:#1B5E20;background:#E8F5E9;padding:4px 8px;border-radius:999px;">● 온라인</span>
@@ -224,7 +224,7 @@ video { width: 100%; max-height: 300px; object-fit: cover; display: block; }
         <label class="field-label" for="itemSearch" id="lblItem" style="margin:0;">② 품목 찾기 <span style="color:#e65100;font-weight:700;">(바코드 꼭 보이게 사진촬영)</span></label>
         <button type="button" id="catFilterBtn" style="display:none;"></button>
       </div>
-      <input id="itemSearch" placeholder="품목명 또는 코드 (예: 정직한, 리오락스)" style="margin-bottom:8px;">
+      <input id="itemSearch" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="품목명 또는 코드 (예: 정직한, 리오락스)" style="margin-bottom:8px;">
       <button id="itemPhotoBtn" type="button" style="width:100%;min-height:56px;font-size:17px;font-weight:800;border-radius:14px;border:2px solid #2e7d32;background:#1b5e20;color:#fff;cursor:pointer;">② 📷 사진 촬영 (바코드 꼭 보이게)</button>
       <input type="file" id="itemCamInput" accept="image/*" capture="environment" class="hidden">
       <div class="status" id="itemPhotoStatus"></div>
