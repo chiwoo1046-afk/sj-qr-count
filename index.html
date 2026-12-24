@@ -162,7 +162,7 @@ video { width: 100%; max-height: 300px; object-fit: cover; display: block; }
   <header>
     <h1 id="appTitle">성진켐 QR 재고실사</h1>
     <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
-      <span id="verBadge" style="font-size:10.5px;font-weight:800;color:#64748B;background:#E2E8F0;padding:3px 7px;border-radius:999px;">v85</span>
+      <span id="verBadge" style="font-size:10.5px;font-weight:800;color:#64748B;background:#E2E8F0;padding:3px 7px;border-radius:999px;">v86</span>
       <button class="pill-btn" id="guideOpenBtn" type="button" style="background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;">? 안내</button>
       <button class="pill-btn" id="voiceQuickBtn" type="button" style="background:#F1F5F9;color:#475569;border:1px solid #CBD5E1;">🔇 소리끔</button>
       <span id="netBadge" style="font-size:11px;font-weight:800;color:#1B5E20;background:#E8F5E9;padding:4px 8px;border-radius:999px;">● 온라인</span>
@@ -1113,6 +1113,7 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
   }
 
   let lastAiQueryText = "";
+  let _lastPhotoB64 = "";
   function applyUnregisteredItem(rawLabel) {
     const label = String(rawLabel || lastAiQueryText || $("itemSearch").value || "").trim();
     if (!label) return;
@@ -1341,6 +1342,7 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
     if (cfg.sheetUrl) {
       try {
         const b64 = await imageFileToJpegBase64(file);
+        _lastPhotoB64 = b64;
         let j = null, lastErr = "";
         for (let attempt = 0; attempt < 2; attempt++) {
           try {
@@ -2032,7 +2034,21 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
             showToast(`✅ ${label}되었습니다! ${qr_code} · ${item_name} (${qty.toLocaleString()} ${unit})`);
           }
         });
+        // v86: Upload photo to Drive ONLY for label items (fire-and-forget)
+        const _isLabel = String(item_code || "").startsWith("라벨") || String(item_name || "").includes("라벨") || /-L\d/i.test(String(zone || ""));
+        if (_lastPhotoB64 && _isLabel) {
+          const _imgToSend = _lastPhotoB64;
+          _lastPhotoB64 = "";
+          fetch(cfg.sheetUrl, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain" },
+            body: JSON.stringify({ action: "save_photo", qr_code, zone, item_code, item_name, barcode, worker: workerName || cfg.worker || "", image: _imgToSend })
+          }).catch(() => {});
+        } else {
+          _lastPhotoB64 = "";
+        }
       } else {
+        _lastPhotoB64 = "";
         showStatus($("saveStatus"), `✓ 기기 저장됨: ${qr_code} · ${item_name} ${qty}`, "ok");
         showToast(`✅ 저장되었습니다! ${qr_code} · ${item_name} (${qty.toLocaleString()} ${unit})`);
       }
