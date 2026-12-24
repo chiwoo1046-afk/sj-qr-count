@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>성진켐 QR 재고실사</title>
-<script src="./jsQR.min.js" defer></script>
+<script src="./zxing.min.js?v=79" defer></script>
+<script src="./jsQR.min.js?v=79" defer></script>
 <style>
 :root {
   --ground: #EEF1F5; --card: #FFFFFF; --fill: #F4F6F9;
@@ -161,7 +162,7 @@ video { width: 100%; max-height: 300px; object-fit: cover; display: block; }
   <header>
     <h1 id="appTitle">성진켐 QR 재고실사</h1>
     <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
-      <span id="verBadge" style="font-size:10.5px;font-weight:800;color:#64748B;background:#E2E8F0;padding:3px 7px;border-radius:999px;">v78</span>
+      <span id="verBadge" style="font-size:10.5px;font-weight:800;color:#64748B;background:#E2E8F0;padding:3px 7px;border-radius:999px;">v79</span>
       <span id="netBadge" style="font-size:11px;font-weight:800;color:#1B5E20;background:#E8F5E9;padding:4px 8px;border-radius:999px;">● 온라인</span>
       <button class="pill-btn" id="sheetBadge" type="button">시트 설정</button>
       <select class="pill-btn" id="langSelect" aria-label="Language" style="padding:3px 6px;font-size:11px;cursor:pointer;outline:none;"><option value="ko">🇰🇷 한국어</option><option value="th">🇹🇭 ไทย</option><option value="vi">🇻🇳 Tiếng Việt</option><option value="uz">🇺🇿 Oʻzbek</option><option value="km">🇰🇭 ខ្មែរ</option></select>
@@ -710,6 +711,75 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
   }
   $("camStopBtn").addEventListener("click", stopCam);
 
+  // Shared ZXing + jsQR multi-format fallback (iPhone/iOS Safari: QR + EAN-13/8 + CODE-128/39 + UPC)
+  let _zxReader = null;
+  function getZxingReader() {
+    if (_zxReader) return _zxReader;
+    if (!window.ZXing || !window.ZXing.MultiFormatReader) return null;
+    try {
+      const hints = new Map();
+      const F = window.ZXing.BarcodeFormat;
+      hints.set(window.ZXing.DecodeHintType.POSSIBLE_FORMATS, [
+        F.QR_CODE, F.EAN_13, F.EAN_8, F.CODE_128, F.CODE_39, F.UPC_A, F.UPC_E
+      ]);
+      hints.set(window.ZXing.DecodeHintType.TRY_HARDER, true);
+      const r = new window.ZXing.MultiFormatReader();
+      r.setHints(hints);
+      _zxReader = r;
+      return r;
+    } catch (e) { return null; }
+  }
+  function decodeCanvasWithZxing(canvas) {
+    const r = getZxingReader();
+    if (!r) return "";
+    try {
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      const w = canvas.width, h = canvas.height;
+      const img = ctx.getImageData(0, 0, w, h);
+      const data = img.data;
+      const lum = new Uint8ClampedArray(w * h);
+      for (let i = 0, j = 0; i < data.length; i += 4, j++) {
+        lum[j] = (data[i] * 77 + data[i + 1] * 150 + data[i + 2] * 29) >> 8;
+      }
+      const source = new window.ZXing.RGBLuminanceSource(lum, w, h);
+      const bitmap = new window.ZXing.BinaryBitmap(new window.ZXing.HybridBinarizer(source));
+      const res = r.decode(bitmap);
+      if (res && typeof res.getText === "function") return String(res.getText() || "").trim();
+    } catch (e) {}
+    return "";
+  }
+  async function decodeFileWithFallback(file, qrAllowed) {
+    if ("BarcodeDetector" in window) {
+      try {
+        const bmp = await createImageBitmap(file);
+        const fmts = qrAllowed ? ["qr_code","ean_13","ean_8","code_128","code_39"] : ["ean_13","ean_8","code_128","code_39"];
+        const det = new BarcodeDetector({ formats: fmts });
+        const codes = await det.detect(bmp);
+        if (codes && codes.length) return String(codes[0].rawValue || "").trim();
+      } catch (e) {}
+    }
+    try {
+      const img = new Image();
+      const url = URL.createObjectURL(file);
+      await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; });
+      const maxDim = Math.max(img.naturalWidth || 1, img.naturalHeight || 1);
+      const scale = Math.min(1, 1024 / maxDim);
+      const w = Math.max(1, Math.round((img.naturalWidth || 640) * scale));
+      const h = Math.max(1, Math.round((img.naturalHeight || 480) * scale));
+      const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+      const ctx = cv.getContext("2d", { willReadFrequently: true });
+      ctx.drawImage(img, 0, 0, w, h);
+      URL.revokeObjectURL(url);
+      const zx = decodeCanvasWithZxing(cv);
+      if (zx && (qrAllowed || !/^https?:\/\//i.test(zx))) return zx;
+      if (qrAllowed && typeof window.jsQR === "function") {
+        const qr = window.jsQR(ctx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: "attemptBoth" });
+        if (qr && qr.data) return String(qr.data).trim();
+      }
+    } catch (e) {}
+    return "";
+  }
+
   $("liveScanBtn").addEventListener("click", async () => {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       $("camInput").click(); return;
@@ -726,24 +796,28 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
             if (codes && codes.length) { stopCam(); handleDecoded(codes[0].rawValue); }
           } catch (e) {}
         }, 200);
-      } else if (typeof window.jsQR === "function") {
-        // iPhone / iOS Safari fallback: pure-JS QR live scanner (offline-safe)
+      } else if ((window.ZXing && window.ZXing.MultiFormatReader) || typeof window.jsQR === "function") {
+        // iPhone / iOS Safari live fallback: ZXing (QR + 1D barcodes) + jsQR secondary
         const cv = document.createElement("canvas");
         const ctx = cv.getContext("2d", { willReadFrequently: true });
-        showStatus($("scanStatus"), "QR 스티커에 카메라를 가까이 대 주세요 (아이폰 호환 모드)", "ok");
+        showStatus($("scanStatus"), "QR·바코드에 카메라를 가까이 대 주세요 (아이폰 ZXing 모드)", "ok");
         scanTimer = setInterval(() => {
           try {
             if (v.readyState < 2 || !v.videoWidth || !v.videoHeight) return;
-            const scale = Math.min(1, 640 / v.videoWidth);
+            const scale = Math.min(1, 720 / v.videoWidth);
             const w = Math.round(v.videoWidth * scale);
             const h = Math.round(v.videoHeight * scale);
             if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
             ctx.drawImage(v, 0, 0, w, h);
-            const imgData = ctx.getImageData(0, 0, w, h);
-            const qr = window.jsQR(imgData.data, w, h, { inversionAttempts: "dontInvert" });
-            if (qr && qr.data) { stopCam(); handleDecoded(qr.data); }
+            const zx = decodeCanvasWithZxing(cv);
+            if (zx) { stopCam(); handleDecoded(zx); return; }
+            if (typeof window.jsQR === "function") {
+              const imgData = ctx.getImageData(0, 0, w, h);
+              const qr = window.jsQR(imgData.data, w, h, { inversionAttempts: "dontInvert" });
+              if (qr && qr.data) { stopCam(); handleDecoded(qr.data); }
+            }
           } catch (e) {}
-        }, 180);
+        }, 200);
       } else {
         showStatus($("scanStatus"), "자동 인식을 지원하지 않는 브라우저입니다. '카메라 촬영'을 써 주세요.", "err");
       }
@@ -1072,19 +1146,15 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
     btn.disabled = true; btn.textContent = "분석 중...";
     showStatus(ist, "사진 분석 중... (1~2초)", "");
 
-    // Step 1: Silently try native BarcodeDetector first (0.1s)
+    // Step 1: Silently try BarcodeDetector (Android) or ZXing fallback (iPhone) for product barcode
     let collectedBarcode = "";
-    if ("BarcodeDetector" in window) {
-      try {
-        const bmp = await createImageBitmap(file);
-        const det = new BarcodeDetector({ formats: ["ean_13","ean_8","code_128","code_39"] });
-        const codes = await det.detect(bmp);
-        if (codes && codes.length && !/^https?:\/\//i.test(codes[0].rawValue)) {
-          collectedBarcode = codes[0].rawValue.trim();
-          $("barcodeInput").value = collectedBarcode;
-        }
-      } catch (err) {}
-    }
+    try {
+      const code = await decodeFileWithFallback(file, false);
+      if (code && !/^https?:\/\//i.test(code)) {
+        collectedBarcode = code;
+        $("barcodeInput").value = collectedBarcode;
+      }
+    } catch (err) {}
 
     // Step 2: Primary AI Vision (Apps Script + free Gemini Flash) — 99% accurate!
     if (cfg.sheetUrl) {
@@ -1226,31 +1296,9 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
 
   $("camInput").addEventListener("change", async e => {
     const file = e.target.files[0]; if (!file) return;
-    if ("BarcodeDetector" in window) {
-      try {
-        const bmp = await createImageBitmap(file);
-        const det = new BarcodeDetector({ formats: ["qr_code","ean_13","ean_8","code_128","code_39"] });
-        const codes = await det.detect(bmp);
-        if (codes && codes.length) { handleDecoded(codes[0].rawValue); return; }
-        showStatus($("scanStatus"), "사진에서 QR/바코드를 못 찾았어요. 더 가까이 정면으로 찍어 주세요.", "err");
-      } catch (err) { showStatus($("scanStatus"), "오류: " + err.message, "err"); }
-    } else if (typeof window.jsQR === "function") {
-      try {
-        const img = new Image();
-        const url = URL.createObjectURL(file);
-        await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; });
-        const scale = Math.min(1, 1024 / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
-        const w = Math.round((img.naturalWidth || 640) * scale);
-        const h = Math.round((img.naturalHeight || 480) * scale);
-        const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
-        const ctx = cv.getContext("2d", { willReadFrequently: true });
-        ctx.drawImage(img, 0, 0, w, h);
-        URL.revokeObjectURL(url);
-        const qr = window.jsQR(ctx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: "attemptBoth" });
-        if (qr && qr.data) { handleDecoded(qr.data); return; }
-        showStatus($("scanStatus"), "사진에서 QR 코드를 못 찾았어요. 더 가까이 정면으로 찍어 주세요.", "err");
-      } catch (err) { showStatus($("scanStatus"), "오류: " + err.message, "err"); }
-    } else { showStatus($("scanStatus"), "크롬 최신 버전에서 열어 주세요.", "err"); }
+    const code = await decodeFileWithFallback(file, true);
+    if (code) { handleDecoded(code); return; }
+    showStatus($("scanStatus"), "사진에서 QR/바코드를 못 찾았어요. 더 가까이 정면으로 찍어 주세요.", "err");
   });
 
   document.querySelectorAll(".tab").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
