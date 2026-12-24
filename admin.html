@@ -55,14 +55,15 @@
 <div class="wrap">
   <header>
     <div>
-      <h1>📊 성진켐 QR 재고실사 · 관리자 모니터링 <span style="font-size:11px;font-weight:800;color:#64748B;background:#E2E8F0;padding:2px 7px;border-radius:999px;vertical-align:middle;">v62</span></h1>
+      <h1>📊 성진켐 QR 재고실사 · 관리자 모니터링 <span style="font-size:11px;font-weight:800;color:#64748B;background:#E2E8F0;padding:2px 7px;border-radius:999px;vertical-align:middle;">v82</span></h1>
       <div class="sub"><span class="live-dot"></span><span id="syncText">실시간 데이터 불러오는 중...</span></div>
     </div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;">
       <button type="button" class="btn btn-sub" id="csvBtn">엑셀 CSV 저장</button>
       <button type="button" class="btn" id="refreshBtn">새로고침</button>
       <button type="button" class="btn btn-sub" id="ecountCsvBtn">이카운트 양식 CSV</button>
-      <a class="btn btn-sub" href="./?v=62">입력 앱 열기 (v62)</a>
+      <a class="btn btn-sub" href="./?v=82">입력 앱 열기 (v82)</a>
+      <button type="button" class="btn" id="resetAllBtn" style="background:#FEE2E2;color:#B91C1C;border:1.5px solid #FCA5A5;">🗑️ 전체 리셋</button>
     </div>
   </header>
 
@@ -446,6 +447,32 @@
   }
 
   $("refreshBtn").addEventListener("click", load);
+  if ($("resetAllBtn")) {
+    $("resetAllBtn").addEventListener("click", async () => {
+      if (!allRecords.length) { showAdminToast("지울 데이터가 이미 0건이에요."); return; }
+      const uniqMap = new Map();
+      allRecords.forEach(r => {
+        const k = `${r.qr_code}|||${r.item_code}`;
+        if (!uniqMap.has(k)) uniqMap.set(k, { qr_code: r.qr_code, item_code: r.item_code });
+      });
+      const targets = [...uniqMap.values()];
+      if (!confirm(`⚠️ 전체 리셋\n\n현재 실시간 시트의 ${allRecords.length}건(고유 ${targets.length}키)을 모두 삭제할까요?\n\n※ 되돌릴 수 없으니 테스트 데이터 정리 때만 눌러 주세요.`)) return;
+      const typed = prompt("정말 전체 삭제하려면 '리셋' 두 글자를 입력해 주세요:");
+      if ((typed || "").trim() !== "리셋") { showAdminToast("리셋을 취소했어요."); return; }
+      const btn = $("resetAllBtn");
+      btn.disabled = true; btn.textContent = `리셋 중 (0/${targets.length})`;
+      let okCnt = 0, failCnt = 0;
+      for (let i = 0; i < targets.length; i++) {
+        const t = targets[i];
+        btn.textContent = `리셋 중 (${i + 1}/${targets.length})`;
+        const ok = await postAdmin({ action: "delete", qr_code: t.qr_code, item_code: t.item_code });
+        if (ok) okCnt++; else failCnt++;
+      }
+      btn.disabled = false; btn.textContent = "🗑️ 전체 리셋";
+      showAdminToast(failCnt ? `⚠️ ${okCnt}건 삭제 · ${failCnt}건 실패 (새로고침 확인)` : `🗑️ 전체 리셋 완료! (${okCnt}건 삭제)`, !!failCnt);
+      await load();
+    });
+  }
   $("searchInput").addEventListener("input", renderFeed);
   $("csvBtn").addEventListener("click", () => {
     const head = ["기록시각","QR번호","구역코드","품목코드","품목명","수량","단위","메모","작업자","바코드"];

@@ -162,7 +162,8 @@ video { width: 100%; max-height: 300px; object-fit: cover; display: block; }
   <header>
     <h1 id="appTitle">성진켐 QR 재고실사</h1>
     <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
-      <span id="verBadge" style="font-size:10.5px;font-weight:800;color:#64748B;background:#E2E8F0;padding:3px 7px;border-radius:999px;">v81</span>
+      <span id="verBadge" style="font-size:10.5px;font-weight:800;color:#64748B;background:#E2E8F0;padding:3px 7px;border-radius:999px;">v82</span>
+      <button class="pill-btn" id="guideOpenBtn" type="button" style="background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;">? 안내</button>
       <span id="netBadge" style="font-size:11px;font-weight:800;color:#1B5E20;background:#E8F5E9;padding:4px 8px;border-radius:999px;">● 온라인</span>
       <button class="pill-btn" id="sheetBadge" type="button">시트 설정</button>
       <select class="pill-btn" id="langSelect" aria-label="Language" style="padding:3px 6px;font-size:11px;cursor:pointer;outline:none;"><option value="ko">🇰🇷 한국어</option><option value="th">🇹🇭 ไทย</option><option value="vi">🇻🇳 Tiếng Việt</option><option value="uz">🇺🇿 Oʻzbek</option><option value="km">🇰🇭 ខ្មែរ</option></select>
@@ -174,6 +175,10 @@ video { width: 100%; max-height: 300px; object-fit: cover; display: block; }
     <button class="tab" data-tab="export" id="tabExport" type="button">설정</button>
   </nav>
 
+  <div id="testModeBanner" style="margin:6px 0 8px;padding:8px 12px;border-radius:12px;background:#FEF3C7;border:1.5px solid #F59E0B;color:#92400E;font-size:12.5px;font-weight:800;display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;">
+    <span id="testModeBannerTxt">🧪 테스트 기간 · 구역 QR 안 찍고 품목 사진만 찍고 저장해도 돼요!</span>
+    <span id="testModeToggleChip" style="background:#92400E;color:#fff;padding:2px 8px;border-radius:999px;font-size:11px;white-space:nowrap;">끄기</span>
+  </div>
   <section id="view-scan">
     <div class="steps-bar">
       <div class="step-pill now" id="st1">① 구역·QR</div>
@@ -1138,8 +1143,62 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
     showStatus(ist, msg, "ok");
   }
 
+  let lastTestPhotoAt = "";
+  let testModeOn = localStorage.getItem("sj_qr_test_mode") !== "0"; // default ON during testing
+  function renderTestModeUI() {
+    const b = $("testModeBanner"), t = $("testModeBannerTxt"), c = $("testModeToggleChip");
+    if (!b || !t || !c) return;
+    if (testModeOn) {
+      b.style.background = "#FEF3C7"; b.style.borderColor = "#F59E0B"; b.style.color = "#92400E";
+      t.textContent = "🧪 테스트 기간 · 구역 QR 안 찍고 품목 사진만 찍고 저장해도 돼요!";
+      c.textContent = "끄기"; c.style.background = "#92400E";
+    } else {
+      b.style.background = "#F1F5F9"; b.style.borderColor = "#CBD5E1"; b.style.color = "#475569";
+      t.textContent = "정식 실사 모드 · QR·품목·수량 필수 입력";
+      c.textContent = "테스트 켜기"; c.style.background = "#475569";
+    }
+  }
+  if ($("testModeBanner")) {
+    $("testModeBanner").addEventListener("click", () => {
+      testModeOn = !testModeOn;
+      try { localStorage.setItem("sj_qr_test_mode", testModeOn ? "1" : "0"); } catch (e) {}
+      renderTestModeUI();
+      showToast(testModeOn ? "🧪 테스트 모드 켜짐 (구역 QR 없이 사진만 찍고 저장 가능)" : "✅ 정식 실사 모드로 전환됨");
+    });
+  }
+  renderTestModeUI();
+
+  function openWelcomeModal() {
+    let m = $("welcomeModal");
+    if (!m) {
+      m = document.createElement("div");
+      m.id = "welcomeModal";
+      m.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.58);display:flex;align-items:center;justify-content:center;padding:16px;";
+      m.innerHTML = `<div style="background:#fff;border-radius:22px;max-width:390px;width:100%;padding:22px 20px 18px;box-shadow:0 16px 40px rgba(0,0,0,.3);line-height:1.5;">
+        <div style="font-size:19px;font-weight:900;color:#111827;margin-bottom:4px;">👋 성진켐 QR 재고실사 안내</div>
+        <div style="font-size:12.5px;font-weight:800;color:#92400E;background:#FEF3C7;border:1px solid #F59E0B;border-radius:10px;padding:8px 10px;margin:8px 0 12px;">🧪 지금은 <b>테스트 기간</b>이에요!<br><b>구역 QR은 안 찍어도 됩니다.</b> 자유롭게 연습해 보세요. (실사 전 전체 리셋 예정)</div>
+        <div style="font-size:13.5px;color:#1F2937;display:grid;gap:8px;margin-bottom:16px;">
+          <div><b>① 구역 QR 스캔 (지금은 건너뛰기 가능)</b><br><span style="color:#4B5563;font-size:12.5px;">테스트 중엔 안 찍어도 저장 시 자동으로 테스트 번호가 붙어요.</span></div>
+          <div><b>② 품목 사진 촬영</b><br><span style="color:#4B5563;font-size:12.5px;"><b>품목 사진만 찍고 바로 저장</b>해도 기록이 남아요!</span></div>
+          <div><b>③ 저장하기</b><br><span style="color:#4B5563;font-size:12.5px;">수량을 안 넣어도 테스트 중엔 기본 <b>1</b>로 저장돼요.</span></div>
+        </div>
+        <button type="button" id="welcomeStartBtn" style="width:100%;min-height:48px;border:none;border-radius:14px;background:#1B5E20;color:#fff;font:inherit;font-size:16px;font-weight:900;cursor:pointer;">시작하기</button>
+      </div>`;
+      document.body.appendChild(m);
+      $("welcomeStartBtn").addEventListener("click", () => {
+        m.style.display = "none";
+        try { localStorage.setItem("sj_qr_welcome_v82", "1"); } catch (e) {}
+      });
+    }
+    m.style.display = "flex";
+  }
+  if ($("guideOpenBtn")) $("guideOpenBtn").addEventListener("click", openWelcomeModal);
+  if (!localStorage.getItem("sj_qr_welcome_v82")) { setTimeout(openWelcomeModal, 350); }
+
   $("itemCamInput").addEventListener("change", async e => {
     const file = e.target.files[0]; if (!file) return;
+    const _tn = new Date();
+    lastTestPhotoAt = `${String(_tn.getHours()).padStart(2,"0")}:${String(_tn.getMinutes()).padStart(2,"0")}:${String(_tn.getSeconds()).padStart(2,"0")}`;
     const ist = $("itemPhotoStatus");
     const btn = $("itemPhotoBtn");
     const origBtn = btn.textContent;
@@ -1788,19 +1847,35 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
   $("qrInput").addEventListener("input", renderSavedAtQr);
 
   $("saveBtn").addEventListener("click", async () => {
-    const qr_code = $("qrInput").value.trim().toUpperCase();
+    let qr_code = $("qrInput").value.trim().toUpperCase();
     const zone = $("zoneSelect").value;
     const rawItem = $("itemSearch").value.trim();
-    const item_code = pickedCode || rawItem;
-    const item_name = pickedName || (ITEM_MAP[item_code] ? ITEM_MAP[item_code][1] : rawItem);
-    const qty = parseFloat($("qtyInput").value);
+    let item_code = pickedCode || rawItem;
+    let item_name = pickedName || (ITEM_MAP[item_code] ? ITEM_MAP[item_code][1] : rawItem);
+    let qty = parseFloat($("qtyInput").value);
     const unit = $("unitSelect").value;
-    const memo = $("memoInput").value.trim();
+    let memo = $("memoInput").value.trim();
     const barcode = $("barcodeInput").value.trim();
-    if (!cfg.worker) { showStatus($("saveStatus"), "설정 탭에서 작업자 이름을 먼저 입력해 주세요!", "err"); showToast("⚠️ 설정 탭에서 작업자 이름을 먼저 입력해 주세요!"); return; }
-    if (!qr_code) { showStatus($("saveStatus"), "① QR 번호를 찍거나 입력해 주세요!", "err"); showToast("⚠️ ① QR 번호를 찍거나 입력해 주세요!"); $("qrInput").focus(); return; }
-    if (!item_code) { showStatus($("saveStatus"), "② 품목 사진을 찍거나 검색해 선택해 주세요!", "err"); showToast("⚠️ ② 품목 사진을 찍거나 검색해 선택해 주세요!"); $("itemSearch").focus(); return; }
-    if (Number.isNaN(qty) || qty <= 0) { showStatus($("saveStatus"), "③ 수량을 입력해 주세요! (아래 묶음 계산기 사용 가능)", "err"); showToast("⚠️ ③ 수량을 입력해 주세요!"); $("qtyInput").focus(); return; }
+    let workerName = cfg.worker || "";
+
+    if (testModeOn) {
+      const _n = new Date();
+      const _stamp = `${String(_n.getMonth()+1).padStart(2,"0")}${String(_n.getDate()).padStart(2,"0")}-${String(_n.getHours()).padStart(2,"0")}${String(_n.getMinutes()).padStart(2,"0")}${String(_n.getSeconds()).padStart(2,"0")}`;
+      const _hhmm = `${String(_n.getHours()).padStart(2,"0")}:${String(_n.getMinutes()).padStart(2,"0")}`;
+      if (!workerName) workerName = "테스트";
+      if (!qr_code) qr_code = `TEST-${zone}-${_stamp}`;
+      if (!item_code) {
+        item_code = barcode ? `TEST-${barcode}` : "__TEST_PHOTO__";
+        item_name = lastTestPhotoAt ? `[테스트사진] ${lastTestPhotoAt} 촬영` : `[테스트사진] ${_hhmm} 기록`;
+      }
+      if (Number.isNaN(qty) || qty <= 0) qty = 1;
+      if (!memo.includes("[테스트]")) memo = memo ? `[테스트] ${memo}` : "[테스트]";
+    } else {
+      if (!workerName) { showStatus($("saveStatus"), "설정 탭에서 작업자 이름을 먼저 입력해 주세요!", "err"); showToast("⚠️ 설정 탭에서 작업자 이름을 먼저 입력해 주세요!"); return; }
+      if (!qr_code) { showStatus($("saveStatus"), "① QR 번호를 찍거나 입력해 주세요!", "err"); showToast("⚠️ ① QR 번호를 찍거나 입력해 주세요!"); $("qrInput").focus(); return; }
+      if (!item_code) { showStatus($("saveStatus"), "② 품목 사진을 찍거나 검색해 선택해 주세요!", "err"); showToast("⚠️ ② 품목 사진을 찍거나 검색해 선택해 주세요!"); $("itemSearch").focus(); return; }
+      if (Number.isNaN(qty) || qty <= 0) { showStatus($("saveStatus"), "③ 수량을 입력해 주세요! (아래 묶음 계산기 사용 가능)", "err"); showToast("⚠️ ③ 수량을 입력해 주세요!"); $("qtyInput").focus(); return; }
+    }
     if (barcode && item_code) {
       bmap[barcode] = item_code;
       try { localStorage.setItem(BMAP_KEY, JSON.stringify(bmap)); } catch (e) {}
@@ -1809,7 +1884,7 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
     const finalizeSave = (mode) => {
       const now = new Date();
       const updated_at = `${now.getMonth()+1}/${now.getDate()} ${String(now.getHours()).padStart(2,"0")}:${String(now.getMinutes()).padStart(2,"0")}`;
-      const rec = { action: mode, qr_code, zone, item_code, item_name, qty, unit, memo, worker: cfg.worker || "", barcode, updated_at };
+      const rec = { action: mode, qr_code, zone, item_code, item_name, qty, unit, memo, worker: workerName || cfg.worker || "", barcode, updated_at };
       if (mode === "upsert") {
         const idx = records.findIndex(r => r.qr_code === qr_code && r.item_code === item_code);
         if (idx >= 0) records[idx] = rec; else records.push(rec);
