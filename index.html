@@ -162,8 +162,9 @@ video { width: 100%; max-height: 300px; object-fit: cover; display: block; }
   <header>
     <h1 id="appTitle">성진켐 QR 재고실사</h1>
     <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
-      <span id="verBadge" style="font-size:10.5px;font-weight:800;color:#64748B;background:#E2E8F0;padding:3px 7px;border-radius:999px;">v84</span>
+      <span id="verBadge" style="font-size:10.5px;font-weight:800;color:#64748B;background:#E2E8F0;padding:3px 7px;border-radius:999px;">v85</span>
       <button class="pill-btn" id="guideOpenBtn" type="button" style="background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;">? 안내</button>
+      <button class="pill-btn" id="voiceQuickBtn" type="button" style="background:#F1F5F9;color:#475569;border:1px solid #CBD5E1;">🔇 소리끔</button>
       <span id="netBadge" style="font-size:11px;font-weight:800;color:#1B5E20;background:#E8F5E9;padding:4px 8px;border-radius:999px;">● 온라인</span>
       <button class="pill-btn" id="sheetBadge" type="button">시트 설정</button>
       <select class="pill-btn" id="langSelect" aria-label="Language" style="padding:3px 6px;font-size:11px;cursor:pointer;outline:none;"><option value="ko">🇰🇷 한국어</option><option value="th">🇹🇭 ไทย</option><option value="vi">🇻🇳 Tiếng Việt</option><option value="uz">🇺🇿 Oʻzbek</option><option value="km">🇰🇭 ខ្មែរ</option></select>
@@ -450,9 +451,14 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
   function escapeHtml(s) { return String(s??"").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
   const esc = escapeHtml;
 
-  // --- v62 helpers: voice TTS, online/pending badge, zone done, outlier warning ---
+  // --- v62/v85 helpers: voice TTS (respects phone audio session; default OFF) ---
+  try {
+    if (navigator.audioSession) {
+      navigator.audioSession.type = "ambient";
+    }
+  } catch (e) {}
   function isVoiceOn() {
-    return true;
+    return cfg && cfg.voice === true;
   }
   let _audioCtx = null;
   const VOICE_FILES = {
@@ -493,7 +499,9 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
   }
 
   function unlockAudio() {
+    if (!isVoiceOn()) return;
     try {
+      if (navigator.audioSession) navigator.audioSession.type = "ambient";
       const ctx = ensureAudioCtx();
       if (ctx) {
         // Play a 1-sample silent buffer to unlock iOS/Android async playback
@@ -506,8 +514,6 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
       preloadVoiceBuffers();
     } catch (e) {}
   }
-  document.addEventListener("pointerdown", unlockAudio, { passive: true, capture: true });
-  document.addEventListener("click", unlockAudio, { passive: true, capture: true });
 
   function playChime(kind) {
     try {
@@ -592,12 +598,38 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
   window.addEventListener("online", updateNetBadge);
   window.addEventListener("offline", updateNetBadge);
   setInterval(updateNetBadge, 2000);
+  function syncVoiceUi() {
+    const on = isVoiceOn();
+    if ($("voiceToggle")) $("voiceToggle").checked = on;
+    const qb = $("voiceQuickBtn");
+    if (qb) {
+      qb.textContent = on ? "🔊 소리켬" : "🔇 소리끔";
+      qb.style.background = on ? "#DCFCE7" : "#F1F5F9";
+      qb.style.color = on ? "#166534" : "#475569";
+      qb.style.borderColor = on ? "#86EFAC" : "#CBD5E1";
+    }
+  }
+  syncVoiceUi();
+  if ($("voiceQuickBtn")) {
+    $("voiceQuickBtn").addEventListener("click", () => {
+      cfg.voice = !isVoiceOn();
+      try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch (e) {}
+      syncVoiceUi();
+      if (cfg.voice) {
+        unlockAudio();
+        speakMsg("음성 안내가 켜졌습니다", "Voice enabled");
+      }
+    });
+  }
   if ($("voiceToggle")) {
-    $("voiceToggle").checked = cfg.voice !== false;
     $("voiceToggle").addEventListener("change", () => {
       cfg.voice = $("voiceToggle").checked;
       try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch (e) {}
-      if (cfg.voice) speakMsg("음성 안내가 켜졌습니다", "Voice enabled");
+      syncVoiceUi();
+      if (cfg.voice) {
+        unlockAudio();
+        speakMsg("음성 안내가 켜졌습니다", "Voice enabled");
+      }
     });
   }
   if ($("testVoiceBtn")) {
