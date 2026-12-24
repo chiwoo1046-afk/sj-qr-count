@@ -55,14 +55,14 @@
 <div class="wrap">
   <header>
     <div>
-      <h1>📊 성진켐 QR 재고실사 · 관리자 모니터링 <span style="font-size:11px;font-weight:800;color:#64748B;background:#E2E8F0;padding:2px 7px;border-radius:999px;vertical-align:middle;">v95</span></h1>
+      <h1>📊 성진켐 QR 재고실사 · 관리자 모니터링 <span style="font-size:11px;font-weight:800;color:#64748B;background:#E2E8F0;padding:2px 7px;border-radius:999px;vertical-align:middle;">v96</span></h1>
       <div class="sub"><span class="live-dot"></span><span id="syncText">실시간 데이터 불러오는 중...</span></div>
     </div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;">
       <button type="button" class="btn btn-sub" id="csvBtn">엑셀 CSV 저장</button>
       <button type="button" class="btn" id="refreshBtn">새로고침</button>
       <button type="button" class="btn btn-sub" id="ecountCsvBtn">이카운트 양식 CSV</button>
-      <a class="btn btn-sub" href="./?v=95">입력 앱 열기 (v95)</a>
+      <a class="btn btn-sub" href="./?v=96">입력 앱 열기 (v96)</a>
       <button type="button" class="btn" id="resetAllBtn" style="background:#FEE2E2;color:#B91C1C;border:1.5px solid #FCA5A5;">🗑️ 전체 리셋</button>
     </div>
   </header>
@@ -139,14 +139,14 @@
     <div class="card-title">
       <span>🗺️ 구역코드 도면 · 실사 지도</span>
       <span style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-        <a id="mapOpenImgLink" href="./maps/zone_map_ALL.png?v=12" target="_blank" rel="noopener" class="badge" style="text-decoration:none;background:#F1F5F9;color:#0F172A;border:1px solid #CBD5E1;cursor:pointer;">🔍 도면 크게 보기</a>
-        <a href="./maps/zone_maps_printable.pdf?v=10" target="_blank" rel="noopener" class="badge" style="text-decoration:none;background:#1B5E20;color:#FFFFFF;cursor:pointer;">🖨️ 출력용 PDF (7장)</a>
+        <a id="mapOpenImgLink" href="./maps/zone_map_ALL.png?v=13" target="_blank" rel="noopener" class="badge" style="text-decoration:none;background:#F1F5F9;color:#0F172A;border:1px solid #CBD5E1;cursor:pointer;">🔍 도면 크게 보기</a>
+        <a href="./maps/zone_maps_printable.pdf?v=11" target="_blank" rel="noopener" class="badge" style="text-decoration:none;background:#1B5E20;color:#FFFFFF;cursor:pointer;">🖨️ 출력용 PDF (7장)</a>
       </span>
     </div>
     <div id="mapTabs" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;"></div>
     <div style="border:1px solid var(--line,#E2E8F0);border-radius:12px;overflow:hidden;background:#FFFFFF;">
-      <a id="mapImgAnchor" href="./maps/zone_map_ALL.png?v=12" target="_blank" rel="noopener" style="display:block;">
-        <img id="zoneMapImg" src="./maps/zone_map_ALL.png?v=12" alt="성진켐·에코원 구역코드 도면" style="width:100%;height:auto;display:block;">
+      <a id="mapImgAnchor" href="./maps/zone_map_ALL.png?v=13" target="_blank" rel="noopener" style="display:block;">
+        <img id="zoneMapImg" src="./maps/zone_map_ALL.png?v=13" alt="성진켐·에코원 구역코드 도면" style="width:100%;height:auto;display:block;">
       </a>
     </div>
     <div id="mapZoneLiveStrip" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;"></div>
@@ -525,7 +525,7 @@
         renderMapViewer();
       });
     });
-    const src = `./maps/zone_map_${activeMapCat}.png?v=12`;
+    const src = `./maps/zone_map_${activeMapCat}.png?v=13`;
     if (img.getAttribute("src") !== src) img.setAttribute("src", src);
     if (anchor) anchor.setAttribute("href", src);
     if (openLink) openLink.setAttribute("href", src);
