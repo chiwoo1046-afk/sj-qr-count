@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>성진켐 QR 재고실사</title>
+<script src="./jsQR.min.js" defer></script>
 <style>
 :root {
   --ground: #EEF1F5; --card: #FFFFFF; --fill: #F4F6F9;
@@ -160,7 +161,7 @@ video { width: 100%; max-height: 300px; object-fit: cover; display: block; }
   <header>
     <h1 id="appTitle">성진켐 QR 재고실사</h1>
     <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
-      <span id="verBadge" style="font-size:10.5px;font-weight:800;color:#64748B;background:#E2E8F0;padding:3px 7px;border-radius:999px;">v77</span>
+      <span id="verBadge" style="font-size:10.5px;font-weight:800;color:#64748B;background:#E2E8F0;padding:3px 7px;border-radius:999px;">v78</span>
       <span id="netBadge" style="font-size:11px;font-weight:800;color:#1B5E20;background:#E8F5E9;padding:4px 8px;border-radius:999px;">● 온라인</span>
       <button class="pill-btn" id="sheetBadge" type="button">시트 설정</button>
       <select class="pill-btn" id="langSelect" aria-label="Language" style="padding:3px 6px;font-size:11px;cursor:pointer;outline:none;"><option value="ko">🇰🇷 한국어</option><option value="th">🇹🇭 ไทย</option><option value="vi">🇻🇳 Tiếng Việt</option><option value="uz">🇺🇿 Oʻzbek</option><option value="km">🇰🇭 ខ្មែរ</option></select>
@@ -725,6 +726,24 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
             if (codes && codes.length) { stopCam(); handleDecoded(codes[0].rawValue); }
           } catch (e) {}
         }, 200);
+      } else if (typeof window.jsQR === "function") {
+        // iPhone / iOS Safari fallback: pure-JS QR live scanner (offline-safe)
+        const cv = document.createElement("canvas");
+        const ctx = cv.getContext("2d", { willReadFrequently: true });
+        showStatus($("scanStatus"), "QR 스티커에 카메라를 가까이 대 주세요 (아이폰 호환 모드)", "ok");
+        scanTimer = setInterval(() => {
+          try {
+            if (v.readyState < 2 || !v.videoWidth || !v.videoHeight) return;
+            const scale = Math.min(1, 640 / v.videoWidth);
+            const w = Math.round(v.videoWidth * scale);
+            const h = Math.round(v.videoHeight * scale);
+            if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+            ctx.drawImage(v, 0, 0, w, h);
+            const imgData = ctx.getImageData(0, 0, w, h);
+            const qr = window.jsQR(imgData.data, w, h, { inversionAttempts: "dontInvert" });
+            if (qr && qr.data) { stopCam(); handleDecoded(qr.data); }
+          } catch (e) {}
+        }, 180);
       } else {
         showStatus($("scanStatus"), "자동 인식을 지원하지 않는 브라우저입니다. '카메라 촬영'을 써 주세요.", "err");
       }
@@ -1214,6 +1233,22 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
         const codes = await det.detect(bmp);
         if (codes && codes.length) { handleDecoded(codes[0].rawValue); return; }
         showStatus($("scanStatus"), "사진에서 QR/바코드를 못 찾았어요. 더 가까이 정면으로 찍어 주세요.", "err");
+      } catch (err) { showStatus($("scanStatus"), "오류: " + err.message, "err"); }
+    } else if (typeof window.jsQR === "function") {
+      try {
+        const img = new Image();
+        const url = URL.createObjectURL(file);
+        await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; });
+        const scale = Math.min(1, 1024 / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+        const w = Math.round((img.naturalWidth || 640) * scale);
+        const h = Math.round((img.naturalHeight || 480) * scale);
+        const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+        const ctx = cv.getContext("2d", { willReadFrequently: true });
+        ctx.drawImage(img, 0, 0, w, h);
+        URL.revokeObjectURL(url);
+        const qr = window.jsQR(ctx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: "attemptBoth" });
+        if (qr && qr.data) { handleDecoded(qr.data); return; }
+        showStatus($("scanStatus"), "사진에서 QR 코드를 못 찾았어요. 더 가까이 정면으로 찍어 주세요.", "err");
       } catch (err) { showStatus($("scanStatus"), "오류: " + err.message, "err"); }
     } else { showStatus($("scanStatus"), "크롬 최신 버전에서 열어 주세요.", "err"); }
   });
