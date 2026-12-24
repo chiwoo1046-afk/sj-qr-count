@@ -121,7 +121,7 @@
       <table>
         <thead>
           <tr>
-            <th>시각</th><th>QR</th><th>구역</th><th>품목</th><th class="num">수량</th><th>작업자</th><th>바코드</th>
+            <th>시각</th><th>QR</th><th>구역</th><th>품목</th><th class="num">수량</th><th>작업자</th><th>바코드</th><th>관리</th>
           </tr>
         </thead>
         <tbody id="feedBody"></tbody>
@@ -279,7 +279,7 @@
       return `${r.qr_code} ${r.zone} ${r.item_code} ${r.item_name} ${r.worker} ${r.barcode}`.toLowerCase().includes(q);
     });
     $("feedCount").textContent = `${list.length}건`;
-    $("feedBody").innerHTML = list.slice(0, 100).map(r => `<tr>
+    $("feedBody").innerHTML = list.slice(0, 100).map((r, i) => `<tr>
       <td>${esc(fmtTime(r.updated_at))}</td>
       <td><b>${esc(r.qr_code)}</b></td>
       <td>${esc(r.zone)}</td>
@@ -287,7 +287,147 @@
       <td class="num"><b>${Number(r.qty || 0).toLocaleString()}</b> ${esc(r.unit || "")}</td>
       <td>${esc(r.worker || "")}</td>
       <td>${esc(r.barcode || "")}</td>
-    </tr>`).join("") || '<tr><td colspan="7" style="text-align:center;color:var(--quiet);padding:16px;">해당 내역 없음</td></tr>';
+      <td style="white-space:nowrap;">
+        <button type="button" class="row-edit-btn" data-qr="${esc(r.qr_code)}" data-code="${esc(r.item_code)}" style="padding:4px 8px;border-radius:8px;border:1px solid #CBD5E1;background:#F8FAFC;color:#0F172A;font:inherit;font-size:11.5px;font-weight:700;cursor:pointer;">수정</button>
+        <button type="button" class="row-del-btn" data-qr="${esc(r.qr_code)}" data-code="${esc(r.item_code)}" data-name="${esc(r.item_name || r.item_code)}" style="padding:4px 8px;border-radius:8px;border:1px solid #FCA5A5;background:#FEF2F2;color:#B91C1C;font:inherit;font-size:11.5px;font-weight:700;cursor:pointer;margin-left:3px;">삭제</button>
+      </td>
+    </tr>`).join("") || '<tr><td colspan="8" style="text-align:center;color:var(--quiet);padding:16px;">해당 내역 없음</td></tr>';
+
+    $("feedBody").querySelectorAll(".row-edit-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const qr = btn.dataset.qr, code = btn.dataset.code;
+        const rec = allRecords.find(x => String(x.qr_code) === qr && String(x.item_code) === code);
+        if (rec) openEditModal(rec);
+      });
+    });
+    $("feedBody").querySelectorAll(".row-del-btn").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        const qr = btn.dataset.qr, code = btn.dataset.code, name = btn.dataset.name;
+        if (!confirm(`정말 삭제할까요?\n\nQR: ${qr}\n품목: ${name}`)) return;
+        btn.disabled = true; btn.textContent = "삭제 중";
+        const ok = await postAdmin({ action: "delete", qr_code: qr, item_code: code });
+        if (ok) {
+          showAdminToast(`🗑️ 삭제 완료: ${qr} · ${name}`);
+          allRecords = allRecords.filter(x => !(String(x.qr_code) === qr && String(x.item_code) === code));
+          render();
+          setTimeout(load, 800);
+        } else {
+          btn.disabled = false; btn.textContent = "삭제";
+          showAdminToast("⚠️ 삭제 요청 실패 — 네트워크나 Apps Script를 확인해 주세요.", true);
+        }
+      });
+    });
+  }
+
+  function showAdminToast(msg, isErr) {
+    let t = $("adminToast");
+    if (!t) {
+      t = document.createElement("div");
+      t.id = "adminToast";
+      t.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9999;padding:11px 18px;border-radius:12px;font-size:13.5px;font-weight:800;color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.22);transition:opacity .2s;";
+      document.body.appendChild(t);
+    }
+    t.style.background = isErr ? "#B91C1C" : "#1B5E20";
+    t.textContent = msg;
+    t.style.opacity = "1";
+    clearTimeout(t._tm);
+    t._tm = setTimeout(() => { t.style.opacity = "0"; }, 2600);
+  }
+
+  async function postAdmin(payload) {
+    try {
+      const resp = await fetch(EXEC_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain" },
+        body: JSON.stringify(payload),
+      });
+      const txt = await resp.text();
+      if (!resp.ok) return false;
+      try {
+        const j = JSON.parse(txt);
+        return j && j.ok !== false;
+      } catch (e) {
+        return true;
+      }
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function openEditModal(rec) {
+    let m = $("editModal");
+    if (!m) {
+      m = document.createElement("div");
+      m.id = "editModal";
+      m.style.cssText = "position:fixed;inset:0;z-index:9998;background:rgba(15,23,42,.5);display:flex;align-items:center;justify-content:center;padding:16px;";
+      m.innerHTML = `<div style="background:#fff;border-radius:18px;max-width:420px;width:100%;padding:18px;box-shadow:0 12px 36px rgba(0,0,0,.28);">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <div style="font-size:16px;font-weight:900;">✏️ 입력 내역 수정</div>
+          <button type="button" id="emClose" style="border:none;background:transparent;font-size:20px;cursor:pointer;color:#64748B;">✕</button>
+        </div>
+        <div id="emKey" style="font-size:12px;color:#475569;background:#F1F5F9;padding:8px 10px;border-radius:10px;margin-bottom:10px;font-weight:700;"></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <label style="font-size:12px;font-weight:700;">구역코드<select id="emZone" style="width:100%;margin-top:3px;padding:8px;border:1px solid #CBD5E1;border-radius:10px;font:inherit;"></select></label>
+          <label style="font-size:12px;font-weight:700;">단위<select id="emUnit" style="width:100%;margin-top:3px;padding:8px;border:1px solid #CBD5E1;border-radius:10px;font:inherit;"><option>BOX</option><option>EA</option><option>KG</option><option>g</option><option>DONE</option></select></label>
+        </div>
+        <label style="display:block;font-size:12px;font-weight:700;margin-top:8px;">품목명<input id="emName" style="width:100%;margin-top:3px;padding:8px;border:1px solid #CBD5E1;border-radius:10px;font:inherit;"></label>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;">
+          <label style="font-size:12px;font-weight:700;">수량<input id="emQty" type="number" step="any" style="width:100%;margin-top:3px;padding:8px;border:1px solid #CBD5E1;border-radius:10px;font:inherit;"></label>
+          <label style="font-size:12px;font-weight:700;">작업자<input id="emWorker" style="width:100%;margin-top:3px;padding:8px;border:1px solid #CBD5E1;border-radius:10px;font:inherit;"></label>
+        </div>
+        <label style="display:block;font-size:12px;font-weight:700;margin-top:8px;">바코드<input id="emBarcode" style="width:100%;margin-top:3px;padding:8px;border:1px solid #CBD5E1;border-radius:10px;font:inherit;"></label>
+        <label style="display:block;font-size:12px;font-weight:700;margin-top:8px;">메모<input id="emMemo" style="width:100%;margin-top:3px;padding:8px;border:1px solid #CBD5E1;border-radius:10px;font:inherit;"></label>
+        <div style="display:flex;gap:8px;margin-top:14px;">
+          <button type="button" id="emCancel" style="flex:1;padding:11px;border-radius:12px;border:1px solid #CBD5E1;background:#F8FAFC;font:inherit;font-weight:800;cursor:pointer;">취소</button>
+          <button type="button" id="emSave" style="flex:1.4;padding:11px;border-radius:12px;border:none;background:#1B5E20;color:#fff;font:inherit;font-weight:800;cursor:pointer;">수정 저장</button>
+        </div>
+      </div>`;
+      document.body.appendChild(m);
+      $("emZone").innerHTML = ALL_ZONES.map(z => `<option value="${z}">${z}</option>`).join("");
+      const hide = () => { m.style.display = "none"; };
+      $("emClose").addEventListener("click", hide);
+      $("emCancel").addEventListener("click", hide);
+      m.addEventListener("click", e => { if (e.target === m) hide(); });
+    }
+    m.style.display = "flex";
+    $("emKey").textContent = `QR: ${rec.qr_code}  ·  코드: ${rec.item_code}`;
+    $("emZone").value = ALL_ZONES.includes(rec.zone) ? rec.zone : ALL_ZONES[0];
+    $("emUnit").value = rec.unit || "EA";
+    $("emName").value = rec.item_name || "";
+    $("emQty").value = rec.qty !== undefined ? rec.qty : "";
+    $("emWorker").value = rec.worker || "";
+    $("emBarcode").value = rec.barcode || "";
+    $("emMemo").value = rec.memo || "";
+
+    $("emSave").onclick = async () => {
+      const qty = Number($("emQty").value);
+      if (Number.isNaN(qty) || qty < 0) { showAdminToast("⚠️ 수량을 숫자로 입력해 주세요.", true); return; }
+      const updated = {
+        action: "upsert",
+        qr_code: rec.qr_code,
+        zone: $("emZone").value,
+        item_code: rec.item_code,
+        item_name: $("emName").value.trim(),
+        qty,
+        unit: $("emUnit").value,
+        memo: $("emMemo").value.trim(),
+        worker: $("emWorker").value.trim(),
+        barcode: $("emBarcode").value.trim(),
+      };
+      $("emSave").disabled = true; $("emSave").textContent = "저장 중...";
+      const ok = await postAdmin(updated);
+      $("emSave").disabled = false; $("emSave").textContent = "수정 저장";
+      if (ok) {
+        m.style.display = "none";
+        showAdminToast(`✅ 수정 저장 완료: ${rec.qr_code}`);
+        const idx = allRecords.findIndex(x => String(x.qr_code) === String(rec.qr_code) && String(x.item_code) === String(rec.item_code));
+        if (idx >= 0) allRecords[idx] = { ...allRecords[idx], ...updated, updated_at: new Date().toISOString() };
+        render();
+        setTimeout(load, 800);
+      } else {
+        showAdminToast("⚠️ 수정 저장 실패 — 네트워크나 Apps Script를 확인해 주세요.", true);
+      }
+    };
   }
 
   async function load() {
