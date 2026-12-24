@@ -163,7 +163,7 @@ video { width: 100%; max-height: 300px; object-fit: cover; display: block; }
   <header>
     <h1 id="appTitle">성진켐 QR 재고실사</h1>
     <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
-      <span id="verBadge" style="font-size:10.5px;font-weight:800;color:#64748B;background:#E2E8F0;padding:3px 7px;border-radius:999px;">v110</span>
+      <span id="verBadge" style="font-size:10.5px;font-weight:800;color:#64748B;background:#E2E8F0;padding:3px 7px;border-radius:999px;">v111</span>
       <button class="pill-btn" id="guideOpenBtn" type="button" style="background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;">? 안내</button>
       <button class="pill-btn" id="voiceQuickBtn" type="button" style="background:#F1F5F9;color:#475569;border:1px solid #CBD5E1;">🔇 소리끔</button>
       <span id="netBadge" style="font-size:11px;font-weight:800;color:#1B5E20;background:#E8F5E9;padding:4px 8px;border-radius:999px;">● 온라인</span>
@@ -178,8 +178,8 @@ video { width: 100%; max-height: 300px; object-fit: cover; display: block; }
   </nav>
 
   <div id="testModeBanner" style="margin:6px 0 8px;padding:8px 12px;border-radius:12px;background:#FEF3C7;border:1.5px solid #F59E0B;color:#92400E;font-size:12.5px;font-weight:800;display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;">
-    <span id="testModeBannerTxt">🧪 테스트 기간 · 구역 QR 안 찍고 품목 사진만 찍고 저장해도 돼요!</span>
-    <span id="testModeToggleChip" style="background:#92400E;color:#fff;padding:2px 8px;border-radius:999px;font-size:11px;white-space:nowrap;">끄기</span>
+    <span id="testModeBannerTxt">🧪 테스트 기간 (~12/29) · 구역 QR 생략 가능 · 12/30 테스트 기록만 자동 리셋(설정은 유지)</span>
+    <span id="testModeToggleChip" style="background:#92400E;color:#fff;padding:2px 8px;border-radius:999px;font-size:11px;white-space:nowrap;">테스트 해제</span>
   </div>
   <section id="view-scan">
     <div class="steps-bar">
@@ -215,7 +215,7 @@ video { width: 100%; max-height: 300px; object-fit: cover; display: block; }
         </div>
       </div>
       <div id="zoneLocationBox" class="hint" style="margin-top:8px;padding:8px 11px;border-radius:10px;background:var(--fill);font-weight:600;color:var(--text);"></div>
-      <button type="button" id="zoneDoneBtn" style="width:100%;margin-top:8px;min-height:38px;border:1.5px solid #1B5E20;background:#FFFFFF;color:#1B5E20;border-radius:10px;font:inherit;font-size:13px;font-weight:800;cursor:pointer;">✅ 이 구역 실사 완료 표시</button>
+      <button type="button" id="zoneDoneBtn" style="width:100%;margin-top:8px;min-height:38px;border:1.5px solid #1B5E20;background:#FFFFFF;color:#1B5E20;border-radius:10px;font:inherit;font-size:13px;font-weight:800;cursor:pointer;">✅ 이 구역 실사 완료 표시 (마지막 품목 저장 후)</button>
       <div id="savedAtQrBox" class="hidden" style="margin-top:8px;padding:10px 12px;border-radius:12px;background:#FFF8E1;border:1px solid #F59E0B;">
         <div id="savedAtQrTitle" style="font-size:12px;font-weight:800;color:#92400E;margin-bottom:6px;"></div>
         <div id="savedAtQrList" style="display:flex;flex-direction:column;gap:6px;"></div>
@@ -250,13 +250,13 @@ video { width: 100%; max-height: 300px; object-fit: cover; display: block; }
 
       <div class="bc-box" id="bundleCalcBox">
         <div class="bc-row-lbl"><span id="bcPerLbl"><b>1묶음 수량</b></span><button type="button" class="bc-add" id="bcResetBtn">초기화</button></div>
-        <input class="bc-in" id="bcPer" type="number" inputmode="decimal" placeholder="이전실사 수량: 000개" style="margin-bottom:8px;">
+        <input class="bc-in" id="bcPer" type="number" inputmode="decimal" placeholder="1묶음 수량 입력 (예: 60)" style="margin-bottom:8px;">
         <div class="bc-row-lbl"><span><b>몇 묶음</b> (단·줄별로 입력)</span><span style="display:flex;gap:4px;"><button type="button" class="bc-add" id="bcAddBundle">+ 묶음칸</button><button type="button" class="bc-add" id="bcDelBundle" style="color:#C62828;background:#FFEBEE;border-color:#C62828;">- 묶음칸</button></span></div>
         <div class="bc-grid" id="bcBundles">
           <input class="bc-in bc-b" type="number" inputmode="decimal" placeholder="묶음1">
           <input class="bc-in bc-b" type="number" inputmode="decimal" placeholder="묶음2">
         </div>
-        <div class="bc-row-lbl"><span><b>낱개</b> (박스기본)</span><span style="display:flex;gap:4px;"><button type="button" class="bc-add" id="bcAddLoose">+ 낱개칸</button><button type="button" class="bc-add" id="bcDelLoose" style="color:#C62828;background:#FFEBEE;border-color:#C62828;">- 낱개칸</button></span></div>
+        <div class="bc-row-lbl"><span><b>낱개</b> (직접 입력)</span><span style="display:flex;gap:4px;"><button type="button" class="bc-add" id="bcAddLoose">+ 낱개칸</button><button type="button" class="bc-add" id="bcDelLoose" style="color:#C62828;background:#FFEBEE;border-color:#C62828;">- 낱개칸</button></span></div>
         <div class="bc-grid" id="bcLooses">
           <input class="bc-in bc-l" type="number" inputmode="decimal" placeholder="낱개1">
           <input class="bc-in bc-l" type="number" inputmode="decimal" placeholder="낱개2">
@@ -1195,8 +1195,8 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
     }
     if (testModeOn) {
       b.style.background = "#FEF3C7"; b.style.borderColor = "#F59E0B"; b.style.color = "#92400E";
-      t.textContent = "🧪 테스트 기간 (~12/29) · 구역 QR 안 찍고 사진만 찍어 저장 가능";
-      c.textContent = "끄기"; c.style.background = "#92400E";
+      t.textContent = "🧪 테스트 기간 (~12/29) · 구역 QR 생략 가능 · 12/30 테스트 기록만 자동 리셋(설정은 유지)";
+      c.textContent = "테스트 해제"; c.style.background = "#92400E";
     } else {
       b.style.background = "#F1F5F9"; b.style.borderColor = "#CBD5E1"; b.style.color = "#475569";
       t.textContent = "정식 실사 모드 (미리보기) · 구역 QR · 품목 · 수량 필수";
@@ -1528,7 +1528,7 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
       nextBtn: "다음 번호 +1",
       qrLbl: "QR 번호", qrPh: "예: A-L1-001",
       zoneLbl: "구역코드",
-      zoneDone: "✅ 이 구역 실사 완료 표시",
+      zoneDone: "✅ 이 구역 실사 완료 표시 (마지막 품목 저장 후)",
       itemLbl: "② 품목 찾기 (바코드 꼭 보이게 사진촬영)",
       itemPh: "품목명 또는 코드 (예: 정직한, 리오락스)",
       photoBtn: "② 📷 사진 촬영 (바코드 꼭 보이게)",
@@ -1536,7 +1536,7 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
       packLbl: "1묶음 수량", resetBtn: "초기화",
       bundleLbl: "몇 묶음 (단·줄별로 입력)",
       bPlus: "+ 묶음칸", bMinus: "- 묶음칸",
-      looseLbl: "낱개 (박스기본)",
+      looseLbl: "낱개 (직접 입력)",
       lPlus: "+ 낱개칸", lMinus: "- 낱개칸",
       memoLbl: "메모 (선택)", memoPh: "예: 1단 안쪽, 개봉 잔량",
       saveBtn: "③ 저장하고 다음으로",
@@ -1831,11 +1831,11 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
     const lbl = $("bcPerLbl");
     if (pk) {
       $("bcPer").value = pk;
-      $("bcPer").placeholder = `이전실사 수량: ${pk}개`;
+      $("bcPer").placeholder = `기본 1묶음 수량: ${pk}개 (수정 가능)`;
       if (lbl) lbl.innerHTML = `<b>1묶음 수량</b> <span style="color:#1B5E20;font-weight:700;">· 이전실사 ${pk}개</span>`;
     } else {
       $("bcPer").value = "";
-      $("bcPer").placeholder = "이전실사 수량 없음 (직접 입력)";
+      $("bcPer").placeholder = "1묶음 수량 직접 입력 (등록값 없음)";
       if (lbl) lbl.innerHTML = `<b>1묶음 수량</b>`;
     }
     if (typeof recalcBundle === "function") recalcBundle();
@@ -1844,7 +1844,7 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
     if (!$("bcPer")) return;
     $("bcPer").value = "";
     document.querySelectorAll("#bcBundles .bc-b, #bcLooses .bc-l").forEach(x => { x.value = ""; });
-    $("bcResult").textContent = "숫자 입력 → ③ 수량·메모 계산식 자동 완성!"; if ($("bcPerLbl")) $("bcPerLbl").innerHTML = "<b>1묶음 수량</b>"; $("bcPer").placeholder = "이전실사 수량: 000개";
+    $("bcResult").textContent = "숫자 입력 → ③ 수량·메모 계산식 자동 완성!"; if ($("bcPerLbl")) $("bcPerLbl").innerHTML = "<b>1묶음 수량</b>"; $("bcPer").placeholder = "1묶음 수량 입력 (예: 60)";
   }
   bindBcInputs();
   $("bcAddBundle").addEventListener("click", () => {
