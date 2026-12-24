@@ -70,6 +70,7 @@ h1 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -0.02em; }
 .status.show { display: block; }
 .status.ok { color: var(--ok); }
 .status.err { color: var(--err); }
+.status.warn { color: #C2410C; background: #FFF7ED; border: 1px solid #FDBA74; border-radius: 8px; padding: 6px 8px; font-weight: 700; }
 .field-label { display: block; font-size: 12.5px; font-weight: 600; color: var(--quiet); margin: 12px 0 6px; }
 input, select {
   width: 100%; min-height: 46px; padding: 10px 13px; border: 0; border-radius: var(--r-el);
@@ -162,7 +163,7 @@ video { width: 100%; max-height: 300px; object-fit: cover; display: block; }
   <header>
     <h1 id="appTitle">성진켐 QR 재고실사</h1>
     <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
-      <span id="verBadge" style="font-size:10.5px;font-weight:800;color:#64748B;background:#E2E8F0;padding:3px 7px;border-radius:999px;">v107</span>
+      <span id="verBadge" style="font-size:10.5px;font-weight:800;color:#64748B;background:#E2E8F0;padding:3px 7px;border-radius:999px;">v108</span>
       <button class="pill-btn" id="guideOpenBtn" type="button" style="background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;">? 안내</button>
       <button class="pill-btn" id="voiceQuickBtn" type="button" style="background:#F1F5F9;color:#475569;border:1px solid #CBD5E1;">🔇 소리끔</button>
       <span id="netBadge" style="font-size:11px;font-weight:800;color:#1B5E20;background:#E8F5E9;padding:4px 8px;border-radius:999px;">● 온라인</span>
@@ -1097,7 +1098,7 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
     });
   }
 
-  function showCandidateList(matches, ist, msg) {
+  function showCandidateList(matches, ist, msg, cls) {
     ac.innerHTML = matches.map(it => `<button type="button" class="ac-item" data-code="${escapeHtml(it[0])}" data-name="${escapeHtml(it[1])}">
       <div><div class="ac-title"><span class="dot" style="background:${CAT[it[2]]?CAT[it[2]].hex:'#666'};"></span>${escapeHtml(it[1])}</div>
       <div class="ac-meta">${CAT[it[2]] ? "[" + CAT[it[2]].ko + "] " : ""}${escapeHtml(it[0])}</div></div></button>`).join("") + makeUnregBtnHtml(lastAiQueryText);
@@ -1109,7 +1110,7 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
       ist.classList.remove("show");
       updateSteps(); $("qtyInput").focus();
     }));
-    showStatus(ist, msg, "ok");
+    showStatus(ist, msg, cls || "ok");
   }
 
   let lastAiQueryText = "";
@@ -1430,7 +1431,8 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
               updateSteps();
               showCandidateList(
                 listToShow, ist,
-                `❓ 바코드 미일치 — 비슷한 품목을 자동 입력하지 않았어요 ("${queryText}"${bcNote}). 아래에서 직접 선택해 주세요!`
+                `❓ 바코드 미일치 — 비슷한 품목을 자동 입력하지 않았어요 ("${queryText}"${bcNote}). 아래에서 직접 선택해 주세요!`,
+                "warn"
               );
               if (typeof speakMsg === "function") speakMsg("직접 선택해 주세요", "Please select");
               btn.disabled = false; btn.textContent = origBtn;
