@@ -871,6 +871,11 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
             zx = okResult(decodeCanvasWithZxing(huge));
             if (!zx) zx = okResult(decodeCanvasWithZxing(cropCanvasCenter(huge, 0.6)));
           }
+          if (!zx && maxDim > 3072) {
+            const full = drawImageToCanvas(img, 4096);
+            zx = okResult(decodeCanvasWithZxing(full));
+            if (!zx) zx = okResult(decodeCanvasWithZxing(cropCanvasCenter(full, 0.6)));
+          }
         }
       }
       if (!zx && qrAllowed && typeof window.jsQR === "function") {
