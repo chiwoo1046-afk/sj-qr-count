@@ -859,12 +859,18 @@ window.CATALOG = {"catMeta":{"F":{"ko":"완제품","en":"Finished","hex":"#2E7D3
       const cv = drawImageToCanvas(img, 1024);
       let zx = okResult(decodeCanvasWithZxing(cv));
       if (!zx) {
-        // Small barcodes blur at 1024px: retry at up to 2048px, then on a center 60% crop of it.
+        // Small barcodes blur at 1024px: retry at up to 2048px, then 3072px for large design files,
+        // and on a center 60% crop of each.
         const maxDim = Math.max(img.naturalWidth || 0, img.naturalHeight || 0);
         if (maxDim > 1024) {
           const big = drawImageToCanvas(img, 2048);
           zx = okResult(decodeCanvasWithZxing(big));
           if (!zx) zx = okResult(decodeCanvasWithZxing(cropCanvasCenter(big, 0.6)));
+          if (!zx && maxDim > 2048) {
+            const huge = drawImageToCanvas(img, 3072);
+            zx = okResult(decodeCanvasWithZxing(huge));
+            if (!zx) zx = okResult(decodeCanvasWithZxing(cropCanvasCenter(huge, 0.6)));
+          }
         }
       }
       if (!zx && qrAllowed && typeof window.jsQR === "function") {
